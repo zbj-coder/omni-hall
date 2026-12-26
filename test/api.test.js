@@ -398,6 +398,23 @@ function makeSseReader(reader) {
     await res.arrayBuffer();
   });
 
+  await test('登录页、账号组件与象棋页注入', async () => {
+    const login = await fetch(`${BASE}/login`);
+    assert.strictEqual(login.status, 200);
+    const loginHtml = await login.text();
+    assert.ok(loginHtml.includes('id="authForm"'));
+    assert.ok(loginHtml.includes('/api/auth/register'));
+
+    const widget = await fetch(`${BASE}/account-widget.js`);
+    assert.strictEqual(widget.status, 200);
+    assert.ok((await widget.text()).includes('qilu-account-fab'));
+
+    const chess = await fetch(`${BASE}/chess.html`, { headers: { 'Accept-Encoding': 'identity' } });
+    assert.strictEqual(chess.status, 200);
+    const chessHtml = await chess.text();
+    assert.ok(chessHtml.includes('/account-widget.js'));
+  });
+
   await test('限流：登录失败超过阈值返回 429', async () => {
     let last = 0;
     for (let i = 0; i < 12; i++) {

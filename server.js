@@ -184,6 +184,23 @@ function acceptsGzip(req) {
   return /\bgzip\b/.test(req.headers['accept-encoding'] || '');
 }
 
+const ACCOUNT_WIDGET_TAG = '<script src="/account-widget.js" defer></script>';
+
+function shouldInjectAccountWidget(filePath) {
+  return /(?:^|[\\/])(?:chess|qilu-chess)\.html$/i.test(filePath);
+}
+
+function injectAccountWidget(buffer) {
+  let html = buffer.toString('utf8');
+  if (html.includes('/account-widget.js')) return buffer;
+  if (/<\/body>/i.test(html)) {
+    html = html.replace(/<\/body>/i, `${ACCOUNT_WIDGET_TAG}</body>`);
+  } else {
+    html += ACCOUNT_WIDGET_TAG;
+  }
+  return Buffer.from(html, 'utf8');
+}
+
 function serveStatic(req, res, pathname) {
   if (!fs.existsSync(PUBLIC_DIR)) {
     res.writeHead(200, { 'Content-Type': MIME['.html'], ...securityHeaders(req) });
@@ -222,7 +239,8 @@ function serveStatic(req, res, pathname) {
       res.end();
       return;
     }
-    const canGzip = acceptsGzip(req) && stat.size > 1024 && COMPRESSIBLE.has(type);
+    const injectAccount = shouldInjectAccountWidget(filePath);
+    const canGzip = acceptsGzip(req) && (injectAccount || stat.size > 1024) && COMPRESSIBLE.has(type);
     const headers = {
       'Content-Type': type,
       'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400',
@@ -235,6 +253,26 @@ function serveStatic(req, res, pathname) {
     }
     res.writeHead(200, headers);
     if (req.method === 'HEAD') { res.end(); return; }
+
+    if (injectAccount) {
+      fs.readFile(filePath, (readErr, raw) => {
+        if (readErr) {
+          res.destroy();
+          return;
+        }
+        const body = injectAccountWidget(raw);
+        if (canGzip) {
+          zlib.gzip(body, { level: 6 }, (gzipErr, compressed) => {
+            if (gzipErr) { res.destroy(); return; }
+            res.end(compressed);
+          });
+        } else {
+          res.end(body);
+        }
+      });
+      return;
+    }
+
     const stream = fs.createReadStream(filePath);
     if (canGzip) stream.pipe(zlib.createGzip({ level: 6 })).pipe(res);
     else stream.pipe(res);
@@ -262,7 +300,10 @@ async function handle(req, res) {
   }
 
   if (!pathname.startsWith('/api/')) {
-    if (method === 'GET' || method === 'HEAD') return serveStatic(req, res, pathname);
+    if (method === 'GET' || method === 'HEAD') {
+      if (pathname === '/login') return serveStatic(req, res, '/login.html');
+      return serveStatic(req, res, pathname);
+    }
     return sendJson(req, res, 405, { ok: false, error: 'Method Not Allowed' });
   }
 
