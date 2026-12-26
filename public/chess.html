@@ -300,6 +300,13 @@
   .net-row input{flex:1;min-width:180px;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:inherit;text-transform:uppercase}
   .room-code{font-size:34px;letter-spacing:.16em;font-weight:1000;color:var(--green-dark);text-align:center;padding:14px;background:#f1f6ec;border-radius:14px;margin:14px 0}
   .net-log{min-height:42px;padding:11px 12px;border-radius:12px;background:#f6f1e7;font-size:13px;line-height:1.6}
+  .match-box{border:1px solid rgba(47,107,87,.22);background:linear-gradient(135deg,#f0f8f2,#fff8e8);border-radius:16px;padding:13px 14px;margin:13px 0}
+  .match-box-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+  .match-box-head b{color:#214f40;font-size:14.5px}
+  .match-box-head span{font-size:12.5px;line-height:1.5;color:#68716c;font-weight:750}
+  .match-box .net-row{margin-bottom:2px}
+  .net-divider{display:flex;align-items:center;gap:10px;margin:16px 0 4px;color:#8a918c;font-size:12px;font-weight:900;letter-spacing:.08em}
+  .net-divider::before,.net-divider::after{content:"";height:1px;background:var(--line);flex:1}
   .elo-control{display:grid;gap:9px;margin-top:9px}
   .elo-control input[type="range"]{width:100%;accent-color:#2f6b57}
   .elo-number-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:800;color:#40504a}
@@ -385,6 +392,7 @@
     <p>复合式象棋学习主页：课程、人机 ELO、房间码好友联机、残局、开局变例、战术题库、Stockfish 复盘和 AI 教练都在同一个离线应用中。</p>
     <div class="home-actions">
       <button class="home-primary" id="homeStartBtn">进入学习室 →</button>
+      <button class="home-secondary" id="homeMatchBtn">陌生人对战</button>
       <button class="home-secondary" id="homeFriendBtn">创建好友房间</button>
     </div>
     <div class="home-stats">
@@ -408,11 +416,22 @@
 
 <div class="net-modal" id="netModal" hidden>
   <div class="net-box">
-    <h3>🌐 好友房间联机</h3>
-    <p>房主创建房间后，把链接或房间码发给朋友。房间和每一步棋都由棋路服务器中转与校验（SSE 实时下行 + POST 上行），不要求两端能打洞，公司网络、校园网和手机流量也能连上；断线重进同一房间会从服务器同步局面。</p>
+    <h3>🌐 在线对战</h3>
+    <p>登录后可按棋力匹配陌生人，也可以创建好友房间。房间和每一步棋都由棋路服务器中转与校验（SSE 实时下行 + POST 上行），不要求两端能打洞，公司网络、校园网和手机流量也能连上；断线重进同一房间会从服务器同步局面。</p>
+    <div class="match-box" id="matchBox">
+      <div class="match-box-head">
+        <b>⚔️ 陌生人快速匹配</b>
+        <span id="netMatchState">登录后按国际象棋 ELO 自动配对</span>
+      </div>
+      <div class="net-row">
+        <button class="btn gold" id="netMatchBtn">快速匹配</button>
+        <button class="btn" id="netMatchCancelBtn" hidden>取消匹配</button>
+      </div>
+    </div>
+    <div class="net-divider"><span>或邀请好友</span></div>
     <div id="netCreateView">
       <div class="net-row">
-        <button class="btn primary" id="netCreateBtn">创建房间</button>
+        <button class="btn primary" id="netCreateBtn">创建好友房间</button>
         <button class="btn" id="netCloseBtn">关闭</button>
       </div>
     </div>
@@ -674,7 +693,8 @@
         <div class="match-hud">
           <span id="matchElo">对战 ELO 1200</span>
           <span class="net-status" id="netStatus">本地人机</span>
-          <button class="btn gold" id="netOpenBtn" style="padding:7px 11px;font-size:12px">好友联机</button>
+          <button class="btn gold" id="netMatchHudBtn" style="padding:7px 11px;font-size:12px">匹配对手</button>
+          <button class="btn" id="netOpenBtn" style="padding:7px 11px;font-size:12px">好友联机</button>
           <button class="btn" id="sitesOpenBtn" style="padding:7px 11px;font-size:12px">棋站导航</button>
           <span class="elo-delta" id="matchEloDelta">赢加输减</span>
         </div>
@@ -1512,7 +1532,10 @@
   let puzzleElo = { rating:1200, wins:0, losses:0, best:1200 };
   let matchElo = { rating:1200, wins:0, losses:0, draws:0, best:1200 };
   let matchResultScored = false;
-  let netSession = { active:false, role:null, code:'', peer:null, conn:null, applyingRemote:false, opponentRating:null, opponentId:null, opponentName:'', peerReady:false };
+  let netSession = { active:false, role:null, code:'', peer:null, conn:null, applyingRemote:false, opponentRating:null, opponentId:null, opponentName:'', peerReady:false, matchmaking:false };
+  let matchPollTimer=null;
+  let matchPollBusy=false;
+  let matchIntent=false;
   let pieceTheme = 'wood';
 
   let state = parseFEN(lessons[0].fen);
@@ -3078,6 +3101,10 @@
     netSession.opponentId=null;
     netSession.opponentName='';
     netSession.peerReady=false;
+    netSession.matchmaking=false;
+    matchIntent=false;
+    stopMatchPoll();
+    setMatchUI('idle','登录后按国际象棋 ELO 自动配对');
     $('#netStatus').textContent='本地人机';
     if(notify) netLog('连接已结束。可重新创建或加入房间。');
     setNetViews('create');
@@ -3318,6 +3345,128 @@
     }catch(err){ netLog('加入失败：'+err.message); }
   }
 
+  function setMatchUI(phase='idle',message=''){
+    const btn=$('#netMatchBtn');
+    const cancelBtn=$('#netMatchCancelBtn');
+    const state=$('#netMatchState');
+    if(btn){
+      btn.disabled=(phase==='waiting' || phase==='matched');
+      btn.textContent=phase==='waiting' ? '匹配中…' : (phase==='matched' ? '已匹配' : '快速匹配');
+    }
+    if(cancelBtn) cancelBtn.hidden=(phase!=='waiting');
+    if(state && message) state.textContent=message;
+  }
+
+  function stopMatchPoll(){
+    if(matchPollTimer){ clearTimeout(matchPollTimer); matchPollTimer=null; }
+    matchPollBusy=false;
+  }
+
+  function scheduleMatchPoll(delay=1800){
+    stopMatchPoll();
+    matchPollTimer=setTimeout(()=>pollMatchStatus(),delay);
+  }
+
+  function connectMatchedChess(match){
+    if(!match || !match.roomId || !match.token) throw new Error('匹配结果缺少房间凭证');
+    stopMatchPoll();
+    matchIntent=false;
+    const rival=match.opponent || {};
+    teardownNet(false);
+    setMatchUI('matched',`已匹配 ${rival.name || '陌生棋手'}，正在进入房间…`);
+    netSession.matchmaking=true;
+    netSession.opponentId=rival.playerId || null;
+    netSession.opponentName=rival.name || '陌生棋手';
+    netSession.opponentRating=Number(rival.rating) || null;
+    netSession.peerReady=true;
+    $('#netRoomCode').textContent=match.roomId;
+    setNetViews(match.color==='b' ? 'join' : 'host');
+    bindNetConnection(
+      createRelayConnection(match.roomId,match.token,match.color==='b' ? 'b' : 'w'),
+      match.color==='b' ? 'guest' : 'host',
+      match.roomId
+    );
+    netLog(`匹配成功：${rival.name || '陌生棋手'}。`);
+  }
+
+  async function pollMatchStatus(){
+    if(matchPollBusy) return;
+    matchPollBusy=true;
+    try{
+      const status=await apiRequest('/api/matchmaking/status');
+      if(status.status==='matched' && status.roomId && status.token){
+        connectMatchedChess(status);
+        return;
+      }
+      if(status.status==='waiting' && matchIntent){
+        const seconds=Math.max(0,Math.round(Number(status.waitMs || 0)/1000));
+        setMatchUI('waiting',`正在寻找棋力接近的对手… 队列位置 ${status.position || 1}，已等待 ${seconds} 秒`);
+        scheduleMatchPoll();
+        return;
+      }
+      matchIntent=false;
+      stopMatchPoll();
+      setMatchUI('idle','登录后按国际象棋 ELO 自动配对');
+    }catch(err){
+      if(matchIntent){
+        netLog('匹配状态同步失败：'+err.message+'，将自动重试。');
+        scheduleMatchPoll(3000);
+      }else{
+        stopMatchPoll();
+      }
+    }finally{
+      matchPollBusy=false;
+    }
+  }
+
+  async function startMatchmaking(){
+    if(matchIntent || netSession.active) return;
+    if(!cloudProfile.apiBase){
+      netLog('未配置服务器：请先在 工具 → 云端 面板填写 API 地址。');
+      return;
+    }
+    setMatchUI('waiting','正在确认登录状态…');
+    try{ await refreshCloudMe(); }catch(_){}
+    if(!cloudProfile.cloudUser){
+      matchIntent=false;
+      stopMatchPoll();
+      setMatchUI('idle','需要登录后才能与陌生人匹配');
+      netLog('陌生人匹配需要登录，正在打开登录页。');
+      const next=encodeURIComponent('/chess.html?match=chess');
+      setTimeout(()=>{ window.location.href='/login?next='+next; },650);
+      return;
+    }
+    matchIntent=true;
+    try{
+      const result=await apiRequest('/api/matchmaking/join',{
+        method:'POST',
+        body:JSON.stringify({gameType:'chess'})
+      });
+      if(result.status==='matched' && result.roomId && result.token){
+        connectMatchedChess(result);
+        return;
+      }
+      setMatchUI('waiting','已进入匹配队列，正在寻找棋力接近的对手…');
+      scheduleMatchPoll(1200);
+    }catch(err){
+      matchIntent=false;
+      stopMatchPoll();
+      setMatchUI('idle','匹配未开始，可重试');
+      netLog('匹配失败：'+err.message);
+    }
+  }
+
+  async function cancelMatchmaking(){
+    const wasWaiting=matchIntent;
+    matchIntent=false;
+    stopMatchPoll();
+    setMatchUI('idle','已取消匹配，可重新开始');
+    if(wasWaiting && cloudProfile.apiBase){
+      try{ await apiRequest('/api/matchmaking/leave',{method:'POST'}); }catch(_){}
+    }
+    netLog('已取消陌生人匹配。');
+  }
+
   function openNetModal(prefillCode=''){
     $('#netModal').hidden=false;
     setNetViews(prefillCode ? 'join' : 'create');
@@ -3339,6 +3488,21 @@
       if(mode!=='play') switchMode('play');
       openNetModal();
     });
+    $('#homeMatchBtn')?.addEventListener('click',()=>{
+      $('#homeScreen').hidden=true;
+      if(mode!=='play') switchMode('play');
+      openNetModal();
+      startMatchmaking();
+    });
+    $('#netMatchHudBtn')?.addEventListener('click',()=>{
+      if(netSession.active){
+        openNetModal(netSession.code || '');
+        netLog('当前正在联机对局中。');
+        return;
+      }
+      openNetModal();
+      startMatchmaking();
+    });
     $('#homeNetCard').addEventListener('click',()=>{
       $('#homeScreen').hidden=true;
       if(mode!=='play') switchMode('play');
@@ -3357,16 +3521,23 @@
 
     $('#netOpenBtn').addEventListener('click',()=>openNetModal());
     $('#netCloseBtn').addEventListener('click',()=>{ $('#netModal').hidden=true; });
-    $('#netCancelBtn').addEventListener('click',()=>{ teardownNet(); $('#netModal').hidden=true; });
+    $('#netCancelBtn').addEventListener('click',()=>{
+      teardownNet();
+      if(cloudProfile.apiBase) apiRequest('/api/matchmaking/leave',{method:'POST'}).catch(()=>{});
+      $('#netModal').hidden=true;
+    });
     $('#netModal').addEventListener('click',(e)=>{ if(e.target.id==='netModal') $('#netModal').hidden=true; });
     $('#netPlayInfoBtn')?.addEventListener('click',()=>openNetModal(netSession.code || ''));
     $('#netPlayLeaveBtn')?.addEventListener('click',()=>{
       if(!confirm('结束这个房间？对手会收到断开提示。')) return;
       teardownNet();
+      if(cloudProfile.apiBase) apiRequest('/api/matchmaking/leave',{method:'POST'}).catch(()=>{});
       netLog('房间已结束。');
     });
     $('#netCreateBtn').addEventListener('click',createRoom);
     $('#netJoinBtn').addEventListener('click',()=>joinRoom($('#netCodeInput').value));
+    $('#netMatchBtn').addEventListener('click',startMatchmaking);
+    $('#netMatchCancelBtn').addEventListener('click',cancelMatchmaking);
     $('#netCodeInput').addEventListener('keydown',e=>{ if(e.key==='Enter') joinRoom(e.target.value); });
     $('#netCopyBtn').addEventListener('click',async()=>{
       const webUrl=/^https?:/.test(location.origin) ? `${location.origin}/chess.html?room=${netSession.code}` : '';
@@ -3384,6 +3555,12 @@
       $('#homeScreen').hidden=true;
       if(mode!=='play') switchMode('play');
       openNetModal(room);
+    }
+    if(params.get('match')==='chess' && !room){
+      $('#homeScreen').hidden=true;
+      if(mode!=='play') switchMode('play');
+      openNetModal();
+      setTimeout(()=>startMatchmaking(),350);
     }
   }
 
