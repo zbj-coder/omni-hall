@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>小队交锋 · SQUAD OPS</title>
+  <link rel="stylesheet" href="/squad-ops.css">
+</head>
+<body>
+  <main class="ops-app">
+    <header class="ops-top">
+      <a class="back" href="/">← 万象互动馆</a>
+      <div class="brand"><span>SQUAD OPS</span><h1>霓虹小队交锋</h1></div>
+      <div class="wallet">
+        <div><em>经验</em><b id="xpVal">0</b></div>
+        <div><em>金币</em><b id="coinVal">0</b></div>
+        <div><em>排位</em><b id="rankVal">1000</b></div>
+      </div>
+    </header>
+
+    <section class="lobby" id="lobby">
+      <div class="hero-strip">
+        <div>
+          <p class="kicker">AI SQUAD BATTLES · v2.3</p>
+          <h2>选枪、选图、选模式，打完结算经验金币与排位分</h2>
+          <p>当前为本地 AI 对战：支持 10 人个人战、5v5、单挑、3v3 与拼刀；真人实时联机需要额外的战斗同步服务器。</p>
+        </div>
+        <div class="rank-card">
+          <span id="rankTier">青铜</span>
+          <strong id="rankPoints">1000 RP</strong>
+          <small id="rankRecord">0 胜 0 负</small>
+        </div>
+      </div>
+
+      <div class="lobby-grid">
+        <section class="panel">
+          <div class="panel-h"><h3>枪械库</h3><span id="weaponHint">达到经验或使用金币解锁</span></div>
+          <div class="weapon-grid" id="weaponGrid"></div>
+        </section>
+
+        <aside class="panel setup">
+          <h3>作战配置</h3>
+          <label>模式<div class="chip-grid" id="modeGrid"></div></label>
+          <label>地图<div class="map-grid" id="mapGrid"></div></label>
+          <label>AI 难度 <b id="diffLabel">普通 · 3 阶</b>
+            <input id="difficulty" type="range" min="1" max="5" value="3">
+          </label>
+          <label>当前皮肤
+            <select id="skinSelect"></select>
+          </label>
+          <button class="primary big" id="startBtn">开始战斗</button>
+          <div class="setup-note">WASD 移动 · 鼠标瞄准/射击 · R 换弹 · Shift 冲刺 · Esc 暂停</div>
+        </aside>
+      </div>
+
+      <div class="bottom-grid">
+        <section class="panel">
+          <div class="panel-h"><h3>皮肤宝箱</h3><button class="mini" id="crateBtn">600 金币开宝箱</button></div>
+          <div class="skins" id="skinGrid"></div>
+        </section>
+        <section class="panel">
+          <div class="panel-h"><h3>最近战绩</h3><span>账号云存档</span></div>
+          <div class="history" id="historyList"></div>
+        </section>
+      </div>
+    </section>
+
+    <section class="battle hidden" id="battle">
+      <div class="hud-top">
+        <div class="score-box blue"><span id="teamBlue">蓝队 0</span><small id="objective">目标 30 杀</small></div>
+        <div class="timer" id="timer">05:00</div>
+        <div class="score-box red"><span id="teamRed">红队 0</span><small id="playerKda">0/0/0</small></div>
+      </div>
+      <canvas id="gameCanvas" width="1000" height="620"></canvas>
+      <div class="hud-bottom">
+        <div class="health"><i id="hpBar"></i><span id="hpText">100</span></div>
+        <div class="ammo"><b id="ammoText">30/30</b><span id="weaponName">突击步枪</span></div>
+        <div class="killfeed" id="killFeed"></div>
+      </div>
+      <div class="pause-layer hidden" id="pauseLayer">
+        <div class="result-card">
+          <h3>已暂停</h3>
+          <button class="primary" id="resumeBtn">继续</button>
+          <button id="quitBtn">返回大厅</button>
+        </div>
+      </div>
+      <div class="result-layer hidden" id="resultLayer">
+        <div class="result-card wide">
+          <p class="kicker" id="resultKicker">MATCH COMPLETE</p>
+          <h2 id="resultTitle">胜利</h2>
+          <div class="result-stats" id="resultStats"></div>
+          <div class="reward-line" id="rewardLine"></div>
+          <div class="result-actions">
+            <button class="primary" id="againBtn">再来一局</button>
+            <button id="backLobbyBtn">返回大厅</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="toast" id="toast"></div>
+  </main>
+  <script src="/cloud-save.js" defer></script>
+  <script src="/squad-ops.js" defer></script>
+</body>
+</html>

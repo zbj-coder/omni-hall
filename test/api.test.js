@@ -452,9 +452,17 @@ function makeSseReader(reader) {
     assert.strictEqual(lab.status, 200);
     const labHtml = await lab.text();
     assert.ok(labHtml.includes('/lab.js'));
+    assert.ok(labHtml.includes('/lab-circuit.js'));
+    assert.ok(labHtml.includes('90639962947'));
     assert.ok(labHtml.includes('/account-widget.js'));
 
-    for (const asset of ['/cloud-save.js', '/apex-race.js', '/apex-race.css', '/lab.js', '/lab.css']) {
+    const squad = await fetch(`${BASE}/squad-ops.html`, { headers: { 'Accept-Encoding': 'identity' } });
+    assert.strictEqual(squad.status, 200);
+    const squadHtml = await squad.text();
+    assert.ok(squadHtml.includes('/squad-ops.js'));
+    assert.ok(squadHtml.includes('/account-widget.js'));
+
+    for (const asset of ['/cloud-save.js', '/apex-race.js', '/apex-race.css', '/lab.js', '/lab.css', '/lab-circuit.js', '/squad-ops.js', '/squad-ops.css']) {
       const res = await fetch(`${BASE}${asset}`);
       assert.strictEqual(res.status, 200, asset);
     }

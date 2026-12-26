@@ -4,26 +4,60 @@
   if (window.__omniLab) return;
   window.__omniLab = true;
 
-  // 作者提供准确主页后，可替换为类似 https://www.douyin.com/user/xxxx 的链接。
-  const DOUYIN_URL = window.QILU_DOUYIN_URL || 'https://www.douyin.com/';
+  // 抖音号：90639962947。网页端先进入用户搜索结果；若拿到 sec_uid 可替换为 /user/ 主页。
+  const DOUYIN_URL = window.QILU_DOUYIN_URL || 'https://www.douyin.com/search/90639962947?type=user';
   const SAVE_KEY = 'lab-progress';
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => Array.from(document.querySelectorAll(s));
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
   const BASIC_REAGENTS = [
-    { id: 'water', name: '清水', formula: 'H₂O', color: '#62d8ff' },
-    { id: 'salt', name: '食盐', formula: 'NaCl', color: '#e9f6ff', solid: true },
-    { id: 'vinegar', name: '白醋', formula: 'CH₃COOH', color: '#f4e6b8' },
-    { id: 'soda', name: '小苏打', formula: 'NaHCO₃', color: '#ffffff', solid: true }
+    { id: 'water', name: '清水', formula: 'H₂O', color: '#62d8ff', desc: '常用溶剂。' },
+    { id: 'salt', name: '食盐', formula: 'NaCl', color: '#e9f6ff', solid: true, desc: '氯化钠，可观察溶解。' },
+    { id: 'sugar', name: '蔗糖', formula: 'C₁₂H₂₂O₁₁', color: '#f7fbff', solid: true, desc: '常见糖类，可溶于水。' },
+    { id: 'vinegar', name: '白醋', formula: 'CH₃COOH', color: '#f4e6b8', desc: '含醋酸，呈弱酸性。' },
+    { id: 'soda', name: '小苏打', formula: 'NaHCO₃', color: '#ffffff', solid: true, desc: '碳酸氢钠，遇酸产生 CO₂。' },
+    { id: 'na2co3', name: '纯碱', formula: 'Na₂CO₃', color: '#f4f8ff', solid: true, desc: '碳酸钠，溶液呈碱性。' },
+    { id: 'oil', name: '食用油', formula: '油脂', color: '#f6c453', desc: '与水不互溶，密度较小。' },
+    { id: 'ethanol', name: '酒精', formula: 'C₂H₅OH', color: '#c8f7ff', desc: '易燃，教学模拟中远离明火。' },
+    { id: 'limewater', name: '澄清石灰水', formula: 'Ca(OH)₂', color: '#dff7ff', desc: '遇 CO₂ 变浑浊。' },
+    { id: 'iodine', name: '碘水', formula: 'I₂', color: '#b7791f', desc: '遇淀粉显蓝黑色。' },
+    { id: 'starch', name: '淀粉', formula: '(C₆H₁₀O₅)n', color: '#f5f0dc', solid: true, desc: '常见多糖。' },
+    { id: 'bakingpowder', name: '发酵粉', formula: '复配', color: '#fff4d6', solid: true, desc: '常含碳酸氢钠和酸性成分。' }
   ];
   const ADV_REAGENTS = [
-    { id: 'hcl', name: '稀盐酸', formula: 'HCl', color: '#b9f4ff', adv: true },
-    { id: 'naoh', name: '氢氧化钠', formula: 'NaOH', color: '#c6b8ff', adv: true },
-    { id: 'indicator', name: '石蕊试剂', formula: 'pH', color: '#9b7cff', adv: true },
-    { id: 'mg', name: '镁条', formula: 'Mg', color: '#d8e2ea', solid: true, adv: true },
-    { id: 'cuso4', name: '硫酸铜', formula: 'CuSO₄', color: '#39a7ff', adv: true }
+    { id: 'hcl', name: '稀盐酸', formula: 'HCl', color: '#b9f4ff', adv: true, desc: '强酸，可与活泼金属、碳酸盐反应。' },
+    { id: 'h2so4', name: '稀硫酸', formula: 'H₂SO₄', color: '#b9e8ff', adv: true, desc: '强酸，可与活泼金属反应制氢。' },
+    { id: 'naoh', name: '氢氧化钠', formula: 'NaOH', color: '#c6b8ff', adv: true, desc: '强碱，与酸中和放热。' },
+    { id: 'koh', name: '氢氧化钾', formula: 'KOH', color: '#d6c6ff', adv: true, desc: '强碱。' },
+    { id: 'caoh2', name: '氢氧化钙', formula: 'Ca(OH)₂', color: '#e8f4f8', adv: true, solid: true, desc: '石灰水溶质。' },
+    { id: 'caco3', name: '大理石/石灰石', formula: 'CaCO₃', color: '#cfd8dc', solid: true, adv: true, desc: '遇盐酸产生 CO₂。' },
+    { id: 'cao', name: '生石灰', formula: 'CaO', color: '#e8e2d2', solid: true, adv: true, desc: '遇水放热生成熟石灰。' },
+    { id: 'indicator', name: '石蕊试剂', formula: 'pH', color: '#9b7cff', adv: true, desc: '酸红碱蓝。' },
+    { id: 'phenolphthalein', name: '酚酞', formula: 'C₂₀H₁₄O₄', color: '#f4d7ff', adv: true, desc: '遇碱性溶液变红。' },
+    { id: 'mg', name: '镁条', formula: 'Mg', color: '#d8e2ea', solid: true, adv: true, desc: '活泼金属，与酸产生 H₂。' },
+    { id: 'zn', name: '锌粒', formula: 'Zn', color: '#b8c4cc', solid: true, adv: true, desc: '实验室制氢常用金属。' },
+    { id: 'fe', name: '铁钉/铁粉', formula: 'Fe', color: '#8d99a6', solid: true, adv: true, desc: '可与酸、铜盐发生反应。' },
+    { id: 'cu', name: '铜片', formula: 'Cu', color: '#d9824b', solid: true, adv: true, desc: '紫红色金属。' },
+    { id: 'al', name: '铝片', formula: 'Al', color: '#dce5ea', solid: true, adv: true, desc: '表面常有致密氧化膜。' },
+    { id: 'cuso4', name: '硫酸铜溶液', formula: 'CuSO₄', color: '#39a7ff', adv: true, desc: '蓝色铜盐溶液。' },
+    { id: 'cuso4s', name: '硫酸铜晶体', formula: 'CuSO₄·5H₂O', color: '#4f8cff', solid: true, adv: true, desc: '蓝色胆矾，加热可失水变白。' },
+    { id: 'agno3', name: '硝酸银', formula: 'AgNO₃', color: '#e8f2ff', adv: true, desc: '遇氯离子生成白色 AgCl 沉淀。' },
+    { id: 'bacl2', name: '氯化钡', formula: 'BaCl₂', color: '#eef7ff', adv: true, desc: '检验硫酸根，生成 BaSO₄。' },
+    { id: 'nh4cl', name: '氯化铵', formula: 'NH₄Cl', color: '#f2f7ff', solid: true, adv: true, desc: '铵盐，与碱共热产生氨气。' },
+    { id: 'kno3', name: '硝酸钾', formula: 'KNO₃', color: '#f5fbff', solid: true, adv: true, desc: '常见钾盐、硝酸盐。' },
+    { id: 'mno2', name: '二氧化锰', formula: 'MnO₂', color: '#3a3a3a', solid: true, adv: true, desc: '过氧化氢分解催化剂。' },
+    { id: 'h2o2', name: '过氧化氢', formula: 'H₂O₂', color: '#d9fbff', adv: true, desc: '在 MnO₂ 催化下产生 O₂。' },
+    { id: 'kmno4', name: '高锰酸钾', formula: 'KMnO₄', color: '#7b2cbf', solid: true, adv: true, desc: '紫黑色固体，可制氧/氧化反应。' },
+    { id: 'kclo3', name: '氯酸钾', formula: 'KClO₃', color: '#f6fbff', solid: true, adv: true, desc: '制氧反应物，需严格实验条件。' },
+    { id: 'glucose', name: '葡萄糖', formula: 'C₆H₁₂O₆', color: '#fff8df', solid: true, adv: true, desc: '还原性糖。' },
+    { id: 'na', name: '钠（模拟）', formula: 'Na', color: '#cfd6dd', solid: true, adv: true, desc: '高危活泼金属，仅作教学图标，不模拟真实操作。' },
+    { id: 'gas-o2', name: '氧气集气瓶', formula: 'O₂', color: '#bdefff', gas: true, adv: true, desc: '助燃气体。' },
+    { id: 'gas-h2', name: '氢气集气瓶', formula: 'H₂', color: '#e7fbff', gas: true, adv: true, desc: '可燃气体，点燃需验纯。' },
+    { id: 'gas-co2', name: '二氧化碳集气瓶', formula: 'CO₂', color: '#d8e4ea', gas: true, adv: true, desc: '不燃烧，可使石灰水变浑浊。' },
+    { id: 'gas-nh3', name: '氨气集气瓶', formula: 'NH₃', color: '#e9ffd8', gas: true, adv: true, desc: '有刺激性气味，水溶液呈碱性。' }
   ];
+  const ALL_REAGENTS = [...BASIC_REAGENTS, ...ADV_REAGENTS];
 
   const defaultState = () => ({ xp: 0, unlocked: false, done: {}, spawned: 0, gravityTouched: false });
   let state = defaultState();
@@ -71,7 +105,7 @@
     chem.doses[r.id] = dose(r.id) + 1;
     if (!chem.color) chem.color = r.color;
     else chem.color = mixColor(chem.color, r.color, r.solid ? .18 : .42);
-    addLog(`加入 ${r.name}（${r.formula}）。`, '');
+    addLog(`加入 ${r.name}（${r.formula}）。${r.desc || ''}`, '');
     renderBeaker();
     react();
   }
@@ -129,6 +163,50 @@
       addLog('镁置换铜：蓝色铜离子溶液逐渐变浅，固体表面出现铜。Mg + CuSO₄ → MgSO₄ + Cu。', 'good');
       gainXP('chem-displace', 160, '完成置换反应实验');
     }
+    if (has('hcl', 'caco3')) {
+      consume([['hcl', 1], ['caco3', 1]]);
+      chem.bubbles = Math.max(chem.bubbles, 10);
+      addLog('大理石与稀盐酸制取 CO₂：CaCO₃ + 2HCl → CaCl₂ + H₂O + CO₂↑。', 'good');
+      gainXP('chem-co2-lab', 120, '完成实验室制二氧化碳');
+      spawnBubbles(20);
+    }
+    if (has('h2so4', 'zn')) {
+      consume([['h2so4', 1], ['zn', 1]]);
+      chem.bubbles = Math.max(chem.bubbles, 11);
+      addLog('锌与稀硫酸反应产生氢气：Zn + H₂SO₄ → ZnSO₄ + H₂↑。', 'warn');
+      gainXP('chem-hydrogen-zn', 130, '完成锌与酸制氢');
+      spawnBubbles(22);
+    }
+    if (has('h2o2', 'mno2')) {
+      consume([['h2o2', 1]]);
+      chem.bubbles = Math.max(chem.bubbles, 16);
+      addLog('二氧化锰催化过氧化氢分解：2H₂O₂ —MnO₂→ 2H₂O + O₂↑；MnO₂ 作为催化剂不被消耗。', 'good');
+      gainXP('chem-oxygen', 150, '完成催化制氧模拟');
+      spawnBubbles(28);
+    }
+    if (has('limewater', 'gas-co2')) {
+      consume([['gas-co2', 1]]);
+      chem.color = 'rgba(235,245,240,.72)';
+      addLog('二氧化碳使澄清石灰水变浑浊：CO₂ + Ca(OH)₂ → CaCO₃↓ + H₂O。', 'good');
+      gainXP('chem-limewater', 90, '完成二氧化碳检验');
+    }
+    if (has('starch', 'iodine')) {
+      chem.color = 'rgba(35,45,95,.82)';
+      addLog('淀粉遇碘显蓝黑色，可用于淀粉检验。', 'good');
+      gainXP('chem-starch', 80, '完成淀粉检验');
+    }
+    if (has('water', 'cao')) {
+      consume([['cao', 1]]);
+      chem.temp = clamp(chem.temp + 12, 20, 96);
+      chem.color = 'rgba(235,245,245,.65)';
+      addLog('生石灰遇水放热并生成熟石灰：CaO + H₂O → Ca(OH)₂。', 'warn');
+      gainXP('chem-cao', 110, '观察生石灰放热');
+    }
+    if (dose('phenolphthalein') && (dose('naoh') || dose('koh') || dose('caoh2') || dose('na2co3'))) {
+      chem.color = 'rgba(255,92,170,.62)';
+      addLog('酚酞遇碱性溶液变为红色。', 'good');
+      gainXP('chem-phenolphthalein', 90, '完成酸碱指示剂实验');
+    }
     if (has('water', 'salt') && force) {
       addLog('搅拌后食盐扩散溶解，形成无色透明溶液（简化模拟）。', 'good');
       gainXP('chem-dissolve', 60, '完成溶解实验');
@@ -168,7 +246,7 @@
     $('#burner').classList.toggle('on', chem.heating);
   }
   function reagentName(id) {
-    return [...BASIC_REAGENTS, ...ADV_REAGENTS].find(r => r.id === id)?.name || id;
+    return ALL_REAGENTS.find(r => r.id === id)?.name || id;
   }
   function emptyBeaker() {
     chem.doses = {}; chem.temp = 24; chem.heating = false; chem.bubbles = 0; chem.color = null; chem.logCount = 0;
@@ -180,7 +258,7 @@
   /* ---------------- 物理 ---------------- */
   const canvas = $('#physCanvas');
   const ctx = canvas.getContext('2d');
-  const phys = { bodies: [], segments: [], pendulums: [], tool: 'ball', gravity: 9.8, bounce: .55, paused: false, drag: null, rampStart: null, spawned: 0 };
+  const phys = { bodies: [], segments: [], pendulums: [], tool: 'ball', gravity: 9.8, bounce: .55, paused: false, drag: null, rampStart: null, spawned: 0, selected: null, vectors: true, trails: false };
   let W = 800, H = 620;
 
   function resizeCanvas() {
@@ -193,7 +271,7 @@
   function addBody(x, y, type = phys.tool) {
     if (type === 'ramp' || type === 'erase' || type === 'burst' || type === 'pendulum') return;
     const r = type === 'box' ? 22 : 16 + Math.random() * 12;
-    phys.bodies.push({ type, x, y, vx: (Math.random() - .5) * 30, vy: 0, r, w: r * 1.8, h: r * 1.8, angle: 0, hue: 185 + Math.random() * 90 });
+    phys.bodies.push({ type, x, y, vx: (Math.random() - .5) * 30, vy: 0, r, w: r * 1.8, h: r * 1.8, angle: 0, mass: type === 'box' ? 1.8 : 1, trail: [], hue: 185 + Math.random() * 90 });
     phys.spawned++;
     state.spawned = Math.max(state.spawned, phys.spawned);
     persist();
@@ -229,6 +307,9 @@
         if (Math.abs(b.vy) < 18) b.vy = 0;
       }
       for (const s of phys.segments) collideSegment(b, s);
+      b.trail = b.trail || [];
+      b.trail.push({ x: b.x, y: b.y });
+      if (b.trail.length > 42) b.trail.shift();
     }
     collidePairs();
     for (const p of phys.pendulums) {
@@ -304,16 +385,26 @@
       ctx.fillStyle = '#7c5cff'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
     }
     for (const b of phys.bodies) {
+      if (phys.trails && b.trail?.length > 1) {
+        ctx.beginPath();
+        b.trail.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+        ctx.strokeStyle = `hsla(${b.hue},90%,72%,.28)`; ctx.lineWidth = 2; ctx.stroke();
+      }
       const g = ctx.createRadialGradient(b.x - b.r * .35, b.y - b.r * .4, 3, b.x, b.y, b.r * 1.3);
       g.addColorStop(0, `hsl(${b.hue},90%,78%)`); g.addColorStop(1, `hsl(${b.hue},72%,42%)`);
-      ctx.fillStyle = g; ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2;
+      ctx.fillStyle = g; ctx.strokeStyle = phys.selected === b ? '#ffe08a' : 'rgba(255,255,255,.35)'; ctx.lineWidth = phys.selected === b ? 4 : 2;
       if (b.type === 'box') {
         ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(clamp(b.vx * .002, -.5, .5));
         roundRect(-b.w / 2, -b.h / 2, b.w, b.h, 8); ctx.fill(); ctx.stroke(); ctx.restore();
       } else {
         ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
+      if (phys.vectors) {
+        drawArrow(b.x, b.y, b.x + clamp(b.vx * 1.4, -90, 90), b.y + clamp(b.vy * 1.4, -90, 90), '#6dffb0', 'v');
+        drawArrow(b.x, b.y, b.x, b.y + clamp(phys.gravity * b.mass * 2.2, 18, 95), '#ff8a5c', 'G');
+      }
     }
+    updateForceReadout();
     requestAnimationFrame((t) => {
       const dt = Math.min(.033, (t - (phys.last || t)) / 1000); phys.last = t;
       physicsStep(dt); draw();
@@ -321,6 +412,25 @@
   }
   function roundRect(x, y, w, h, r) {
     ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function drawArrow(x1, y1, x2, y2, color, label) {
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+    if (len < 5) return;
+    const a = Math.atan2(dy, dx);
+    ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - 9 * Math.cos(a - .42), y2 - 9 * Math.sin(a - .42)); ctx.lineTo(x2 - 9 * Math.cos(a + .42), y2 - 9 * Math.sin(a + .42)); ctx.closePath(); ctx.fill();
+    ctx.font = '900 11px system-ui'; ctx.fillText(label, x2 + 4, y2 - 4); ctx.restore();
+  }
+  function updateForceReadout() {
+    const el = $('#forceReadout');
+    if (!el) return;
+    const b = phys.selected;
+    if (!b) { el.textContent = '点击物体查看质量、速度、动能与重力估算。绿色为速度矢量，橙色为重力矢量。'; return; }
+    const speed = Math.hypot(b.vx, b.vy) / 22;
+    const ke = .5 * b.mass * speed * speed;
+    const weight = b.mass * phys.gravity;
+    el.textContent = `选中：${b.type === 'box' ? '方块' : '小球'}\n质量 m ≈ ${b.mass.toFixed(1)} kg\n速率 v ≈ ${speed.toFixed(2)} m/s\n动能 Ek ≈ ${ke.toFixed(2)} J\n重力 G = mg ≈ ${weight.toFixed(1)} N`;
   }
   function pointerPos(e) {
     const r = canvas.getBoundingClientRect();
@@ -345,6 +455,7 @@
       if (phys.tool === 'ramp') { if (!requireUnlock()) return; phys.rampStart = p; phys.tempPoint = p; return; }
       if (phys.tool === 'pendulum') { if (!requireUnlock()) return; addPendulum(p.x, p.y); return; }
       const b = hitBody(p) || (addBody(p.x, p.y), phys.bodies[phys.bodies.length - 1]);
+      phys.selected = b;
       phys.drag = { body: b, dx: b.x - p.x, dy: b.y - p.y, lastX: p.x, lastY: p.y };
       b.vx = b.vy = 0;
     });
@@ -376,7 +487,9 @@
     });
     $('#bounce').addEventListener('input', (e) => { phys.bounce = Number(e.target.value); $('#bounceVal').textContent = phys.bounce.toFixed(2); });
     $('#pausePhys').addEventListener('click', (e) => { phys.paused = !phys.paused; e.target.textContent = phys.paused ? '继续' : '暂停'; });
-    $('#clearPhys').addEventListener('click', () => { phys.bodies = []; phys.segments = []; phys.pendulums = []; });
+    $('#clearPhys').addEventListener('click', () => { phys.bodies = []; phys.segments = []; phys.pendulums = []; phys.selected = null; });
+    $('#forceVectors').addEventListener('change', (e) => { phys.vectors = e.target.checked; });
+    $('#showTrails').addEventListener('change', (e) => { phys.trails = e.target.checked; });
     $$('[data-phys]').forEach(btn => btn.addEventListener('click', () => {
       const tool = btn.dataset.phys;
       if (['ramp', 'burst', 'pendulum'].includes(tool) && !requireUnlock()) return;
@@ -441,13 +554,65 @@
   }
   function closeUnlock() { $('#unlockModal').classList.remove('open'); clearInterval(followTimer); }
 
+  function reagentButton(r) {
+    return `<button class="reagent-btn" draggable="true" data-reagent="${r.id}">${r.name}<small>${r.formula}</small></button>`;
+  }
+  function renderReagents(filter = '') {
+    const q = filter.trim().toLowerCase();
+    const match = (r) => !q || `${r.name}${r.formula}${r.desc || ''}`.toLowerCase().includes(q);
+    const basic = BASIC_REAGENTS.filter(match);
+    const adv = ADV_REAGENTS.filter(match);
+    $('#basicReagents').innerHTML = basic.map(reagentButton).join('') || '<p class="muted">没有匹配的基础试剂。</p>';
+    $('#advancedReagents').innerHTML = adv.map(reagentButton).join('') || '<p class="muted">没有匹配的进阶试剂。</p>';
+    $('#chemCount').textContent = `${ALL_REAGENTS.length} 种`;
+    document.querySelectorAll('[data-reagent]').forEach(btn => {
+      btn.addEventListener('click', () => addReagent(ALL_REAGENTS.find(x => x.id === btn.dataset.reagent)));
+      btn.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/reagent', btn.dataset.reagent));
+    });
+  }
+  function addApparatusChip(name, x, y) {
+    const layer = $('#apparatusLayer');
+    const chip = document.createElement('div');
+    chip.className = 'apparatus-chip';
+    chip.textContent = name;
+    chip.style.left = `${clamp(x - 44, 4, Math.max(4, layer.clientWidth - 92))}px`;
+    chip.style.top = `${clamp(y - 18, 4, Math.max(4, layer.clientHeight - 40))}px`;
+    chip.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      chip.setPointerCapture(e.pointerId);
+      const move = (ev) => {
+        const rect = layer.getBoundingClientRect();
+        chip.style.left = `${clamp(ev.clientX - rect.left - 44, 0, rect.width - 88)}px`;
+        chip.style.top = `${clamp(ev.clientY - rect.top - 16, 0, rect.height - 36)}px`;
+      };
+      const up = () => { chip.removeEventListener('pointermove', move); chip.removeEventListener('pointerup', up); };
+      chip.addEventListener('pointermove', move); chip.addEventListener('pointerup', up);
+    });
+    chip.addEventListener('dblclick', () => chip.remove());
+    layer.appendChild(chip);
+    toast(`${name}已放到实验台，可拖动；双击移除`);
+  }
+  function initDragAndDrop() {
+    const zone = $('#chemDropZone');
+    document.querySelectorAll('#apparatusTray [data-app]').forEach(btn => {
+      btn.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/apparatus', btn.dataset.app));
+      btn.addEventListener('click', () => addApparatusChip(btn.dataset.app, 80 + Math.random() * 260, 80 + Math.random() * 180));
+    });
+    zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', (e) => {
+      e.preventDefault(); zone.classList.remove('drag-over');
+      const rect = zone.getBoundingClientRect();
+      const reagentId = e.dataTransfer.getData('text/reagent');
+      const apparatus = e.dataTransfer.getData('text/apparatus');
+      if (reagentId) addReagent(ALL_REAGENTS.find(r => r.id === reagentId));
+      if (apparatus) addApparatusChip(apparatus, e.clientX - rect.left, e.clientY - rect.top);
+    });
+  }
   function initUI() {
-    $('#basicReagents').innerHTML = BASIC_REAGENTS.map(r => `<button class="reagent-btn" data-reagent="${r.id}">${r.name}<small>${r.formula}</small></button>`).join('');
-    $('#advancedReagents').innerHTML = ADV_REAGENTS.map(r => `<button class="reagent-btn" data-reagent="${r.id}">${r.name}<small>${r.formula}</small></button>`).join('');
-    document.querySelectorAll('[data-reagent]').forEach(btn => btn.addEventListener('click', () => {
-      const r = [...BASIC_REAGENTS, ...ADV_REAGENTS].find(x => x.id === btn.dataset.reagent);
-      addReagent(r);
-    }));
+    renderReagents();
+    $('#chemSearch').addEventListener('input', (e) => renderReagents(e.target.value));
+    initDragAndDrop();
     $('#heatBtn').addEventListener('click', () => {
       chem.heating = !chem.heating;
       if (chem.heating) {

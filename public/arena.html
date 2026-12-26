@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <title>霓虹竞技场 · NEON ARENA</title>
+  <link rel="stylesheet" href="/arena.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game"></canvas>
+
+    <header class="topbar">
+      <a class="back" href="/">← 万象互动馆</a>
+      <div class="brand"><b>霓虹竞技场</b><span>NEON ARENA</span></div>
+      <div class="wallet">
+        <span>XP <b id="xp">0</b></span>
+        <span>金币 <b id="coins">0</b></span>
+        <span class="rank">排位 <b id="rp">800</b></span>
+      </div>
+    </header>
+
+    <section id="hub" class="hub">
+      <div class="hero">
+        <div>
+          <p class="eyebrow">5 V 5 · RANKED · LOOT · AI OPS</p>
+          <h1>霓虹竞技场</h1>
+          <p class="sub">10 人个人战、5v5、单挑、3v3、拼刀；7 张战术地图、5 档 AI、枪械成长与宝箱皮肤。</p>
+        </div>
+        <div class="rank-card">
+          <span id="rankName">青铜 III</span>
+          <strong id="rankBig">800</strong>
+          <small id="rankRecord">0 胜 / 0 负 · 0 击杀</small>
+        </div>
+      </div>
+
+      <div class="grid">
+        <article class="panel">
+          <h2>选择模式</h2>
+          <div id="modeList" class="chips"></div>
+          <h2>选择地图</h2>
+          <div id="mapList" class="maps"></div>
+          <h2>AI 难度</h2>
+          <div id="diffList" class="chips five"></div>
+          <label class="timer-line">时长
+            <select id="duration">
+              <option value="180">3 分钟</option>
+              <option value="300" selected>5 分钟</option>
+              <option value="600">10 分钟</option>
+            </select>
+          </label>
+          <button id="startBtn" class="primary huge">进入战场</button>
+          <p class="hint">WASD 移动 · 鼠标瞄准/射击 · Shift 冲刺 · R 换弹 · 近战模式自动使用匕首</p>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <h2>枪械库</h2>
+            <span id="weaponHint">达成 XP 或消耗金币解锁</span>
+          </div>
+          <div id="weaponList" class="weapons"></div>
+        </article>
+
+        <article class="panel wide">
+          <div class="panel-head">
+            <h2>皮肤宝箱</h2>
+            <button id="crateBtn" class="gold">开启宝箱 · 500 金币</button>
+          </div>
+          <div class="skins">
+            <div id="skinPreview" class="skin-preview"><span>NEON</span></div>
+            <div>
+              <p id="skinName" class="skin-name">默认霓虹</p>
+              <div id="skinList" class="chips wrap"></div>
+              <p class="hint">皮肤仅改变己方战车/人物描边与弹道配色；重复皮肤自动转化为金币。</p>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="hud" class="hud hidden">
+      <div class="hud-top">
+        <div class="score-box"><span id="teamScore">0</span><em id="modeLabel">5V5</em><span id="enemyScore">0</span></div>
+        <div class="timer" id="timer">05:00</div>
+        <div class="kill-count">击杀 <b id="killCount">0</b> · 死亡 <b id="deathCount">0</b></div>
+      </div>
+      <div id="killFeed" class="kill-feed"></div>
+      <div class="bottom-left">
+        <div class="bar hp"><i id="hpBar"></i></div>
+        <div class="bar dash"><i id="dashBar"></i></div>
+        <span id="hpText">100 / 100</span>
+      </div>
+      <div class="ammo">
+        <b id="ammoMag">30</b><span>/ <em id="ammoReserve">120</em></span>
+        <small id="weaponName">脉冲步枪</small>
+      </div>
+      <button id="quitBtn" class="quit">退出结算</button>
+    </section>
+
+    <div id="result" class="modal hidden">
+      <div class="result-card">
+        <p class="eyebrow">MATCH COMPLETE</p>
+        <h2 id="resultTitle">胜利</h2>
+        <div class="result-grid">
+          <div><span>击杀</span><b id="rKills">0</b></div>
+          <div><span>死亡</span><b id="rDeaths">0</b></div>
+          <div><span>名次</span><b id="rPlace">-</b></div>
+          <div><span>排位</span><b id="rRp">+0</b></div>
+          <div><span>经验</span><b id="rXp">+0</b></div>
+          <div><span>金币</span><b id="rCoins">+0</b></div>
+        </div>
+        <div class="result-actions">
+          <button id="againBtn" class="primary">再来一局</button>
+          <button id="backBtn">返回大厅</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+  </div>
+  <script src="/cloud-save.js"></script>
+  <script src="/arena.js"></script>
+</body>
+</html>

@@ -104,7 +104,9 @@
       ? '登录后同步赛车经验、金币、车辆解锁和最佳成绩。'
       : game.key === 'lab'
         ? '登录后同步实验积分、关注解锁状态和实验进度。'
-        : '账号、ELO、棋谱、对局记录和游戏存档保存在服务器。';
+        : game.key === 'squad'
+          ? '登录后同步枪械、金币、排位分、皮肤和战绩。'
+          : '账号、ELO、棋谱、对局记录和游戏存档保存在服务器。';
     root.classList.remove('is-user');
     label.textContent = '登录 / 注册';
     pop.innerHTML = '';
@@ -120,6 +122,8 @@
     if (/chess|qilu-chess/.test(path)) return { key: 'chess', label: '国际象棋 ELO', home: '/chess.html', homeLabel: '返回国际象棋' };
     if (/apex-dusk/.test(path)) return { key: 'apex', label: '极速黄昏', home: '/apps/apex-dusk.html', homeLabel: '返回赛事中心' };
     if (/lab\.html/.test(path)) return { key: 'lab', label: '理化沙盒', home: '/lab.html', homeLabel: '返回沙盒' };
+    if (/squad-ops\.html/.test(path)) return { key: 'squad', label: '小队交锋', home: '/squad-ops.html', homeLabel: '返回枪战大厅' };
+    if (/neon-ops/.test(path)) return { key: 'squad', label: '霓虹枪战', home: '/apps/neon-ops.html', homeLabel: '返回枪战' };
     return { key: 'hall', label: '万象互动馆', home: '/', homeLabel: '返回主页' };
   }
 

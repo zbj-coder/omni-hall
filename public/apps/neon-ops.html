@@ -21045,17 +21045,26 @@
     pitch -= e.movementY * 215e-5;
     pitch = clamp2(pitch, -1.42, 1.42);
   });
+  let fireQueued = false;
   renderer.domElement.addEventListener("mousedown", (e) => {
-    if (e.button === 0 && state === "playing" && locked) {
-      firing = true;
-      tryShoot();
-    }
+    if (e.button !== 0 || state !== "playing") return;
+    // 即使指针锁正在切换也保留本次按下意图，避免“点击后第一枪丢失”。
+    firing = true;
+    fireQueued = true;
+    if (locked) shoot();
   });
-  addEventListener("mouseup", () => firing = false);
+  addEventListener("mouseup", () => { firing = false; fireQueued = false; });
+  addEventListener("blur", () => { firing = false; fireQueued = false; });
+  renderer.domElement.addEventListener("contextmenu", (e) => e.preventDefault());
   document.addEventListener("pointerlockchange", () => {
     locked = document.pointerLockElement === renderer.domElement;
     $("lockHint").style.display = state === "playing" && !locked ? "block" : "none";
-    if (!locked && state === "playing") pauseGame();
+    if (locked && state === "playing" && firing) { fireQueued = true; shoot(); }
+    if (!locked && state === "playing") {
+      firing = false;
+      fireQueued = false;
+      pauseGame();
+    }
   });
   $("lockHint").onclick = () => requestLock();
   function collides(x, z) {
@@ -21178,6 +21187,7 @@
     current = id;
     reloadT = 0;
     fireCd = 0.18;
+    fireQueued = false;
     Object.entries(weaponModels).forEach(([k, g]) => g.visible = k === id);
     $("weaponName").textContent = WEAPONS[id].name;
     [...$("slots").children].forEach((s, i) => s.classList.toggle("on", ["pistol", "rifle", "shotgun", "sniper"][i] === id));
@@ -21492,7 +21502,10 @@
       }
     } else $("reloadFill").style.width = "0%";
     fireCd -= dt;
-    if (firing && WEAPONS[current].auto) shoot();
+    if (firing && (WEAPONS[current].auto || fireQueued) && fireCd <= 0 && reloadT <= 0) {
+      fireQueued = false;
+      shoot();
+    }
     if (hitT > 0) {
       hitT -= dt;
       $("hitmarker").style.opacity = 1;

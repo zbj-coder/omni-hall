@@ -23,18 +23,35 @@
     <nav class="lab-tabs">
       <button class="on" data-tab="chem">化学烧杯</button>
       <button data-tab="phys">物理沙盒</button>
+      <button data-tab="circuit">电路分析</button>
       <button data-tab="guide">实验手册</button>
     </nav>
 
     <section class="lab-panel" id="panel-chem">
       <aside class="lab-rack">
+        <input class="chem-search" id="chemSearch" placeholder="搜索化学式 / 名称，如 O₂、NaOH">
         <div class="rack-group">
-          <h3>基础试剂</h3>
+          <h3>常见试剂 <small id="chemCount"></small></h3>
           <div class="reagent-grid" id="basicReagents"></div>
         </div>
         <div class="rack-group locked-group" id="advancedChemGroup">
-          <h3>进阶试剂与器材 <span class="lock-mini">关注解锁</span></h3>
+          <h3>进阶试剂 <span class="lock-mini">关注解锁</span></h3>
           <div class="reagent-grid" id="advancedReagents"></div>
+        </div>
+        <div class="rack-group">
+          <h3>可拖拽器材</h3>
+          <div class="phys-tools apparatus-tools" id="apparatusTray">
+            <button draggable="true" data-app="试管">试管</button>
+            <button draggable="true" data-app="锥形瓶">锥形瓶</button>
+            <button draggable="true" data-app="量筒">量筒</button>
+            <button draggable="true" data-app="胶头滴管">滴管</button>
+            <button draggable="true" data-app="漏斗">漏斗</button>
+            <button draggable="true" data-app="玻璃棒">玻璃棒</button>
+            <button draggable="true" data-app="酒精灯">酒精灯</button>
+            <button draggable="true" data-app="铁架台">铁架台</button>
+            <button draggable="true" data-app="集气瓶">集气瓶</button>
+            <button draggable="true" data-app="导管">导管</button>
+          </div>
         </div>
         <div class="rack-actions">
           <button id="heatBtn">点燃酒精灯</button>
@@ -43,7 +60,9 @@
         </div>
       </aside>
 
-      <div class="lab-stage chem-stage">
+      <div class="lab-stage chem-stage" id="chemDropZone">
+        <div class="apparatus-layer" id="apparatusLayer"></div>
+        <div class="drop-hint" id="dropHint">可把左侧试剂拖到烧杯，也可把器材拖到实验台；器材可自由移动。</div>
         <div class="chem-readout">
           <div><span>温度</span><b id="chemTemp">24.0°C</b></div>
           <div><span>状态</span><b id="chemState">等待试剂</b></div>
@@ -93,6 +112,9 @@
           <h3>环境参数</h3>
           <label class="slider-line">重力 <input id="gravity" type="range" min="0" max="22" step="0.1" value="9.8"><b id="gravityVal">9.8</b></label>
           <label class="slider-line">弹性 <input id="bounce" type="range" min="0" max="0.95" step="0.05" value="0.55"><b id="bounceVal">0.55</b></label>
+          <label class="check-line"><input type="checkbox" id="forceVectors" checked> 显示速度 / 重力矢量</label>
+          <label class="check-line"><input type="checkbox" id="showTrails"> 显示运动轨迹</label>
+          <div class="force-readout" id="forceReadout">点击物体查看质量、速度、动能与重力估算。</div>
           <div class="rack-actions">
             <button id="pausePhys">暂停</button>
             <button class="danger" id="clearPhys">清空</button>
@@ -106,6 +128,39 @@
       <aside class="lab-missions">
         <h3>物理挑战</h3>
         <div id="physMissions"></div>
+      </aside>
+    </section>
+
+    <section class="lab-panel hidden circuit-panel" id="panel-circuit">
+      <aside class="lab-rack">
+        <div class="rack-group">
+          <h3>电学元件</h3>
+          <div class="phys-tools" id="circuitTray">
+            <button data-circuit="battery">电源</button>
+            <button data-circuit="bulb">灯泡</button>
+            <button data-circuit="resistor">电阻</button>
+            <button data-circuit="switch">开关</button>
+            <button data-circuit="ammeter">电流表</button>
+            <button data-circuit="voltmeter">电压表</button>
+          </div>
+        </div>
+        <div class="rack-group">
+          <h3>参数</h3>
+          <label class="slider-line">电压 U <input id="circuitVoltage" type="range" min="1.5" max="12" step="0.5" value="6"><b id="circuitVoltageVal">6V</b></label>
+          <label class="slider-line">电阻 R <input id="circuitResistance" type="range" min="2" max="40" step="1" value="12"><b id="circuitResistanceVal">12Ω</b></label>
+          <div class="rack-actions">
+            <button id="circuitSwitch">闭合开关</button>
+            <button class="danger" id="circuitClear">清空</button>
+          </div>
+        </div>
+      </aside>
+      <div class="phys-stage circuit-stage">
+        <canvas id="circuitCanvas"></canvas>
+        <div class="phys-hint">画布预置一个最简闭合回路；可点击元件切换开关/删除，右侧显示欧姆定律计算。</div>
+      </div>
+      <aside class="lab-missions">
+        <h3>电路分析器</h3>
+        <div class="circuit-readout" id="circuitReadout"></div>
       </aside>
     </section>
 
@@ -128,7 +183,7 @@
       <h2>解锁进阶实验器材</h2>
       <p>前往抖音关注作者，然后完成本地确认。解锁状态会随登录账号同步到服务器。</p>
       <div class="check-steps">
-        <div><b>1</b><span>打开作者抖音主页（当前为抖音入口，作者主页链接可在源码配置）。</span></div>
+        <div><b>1</b><span>打开抖音号 <b>90639962947</b> 的搜索结果并进入作者主页。</span></div>
         <div><b>2</b><span>在抖音中点击“关注”。</span></div>
         <div><b>3</b><span>返回本页，等待 5 秒检查倒计时后点击“我已关注”。</span></div>
       </div>
@@ -139,5 +194,6 @@
   </div>
 
   <div class="lab-toast" id="labToast"></div>
+  <script src="/lab-circuit.js" defer></script>
 </body>
 </html>

@@ -1,0 +1,520 @@
+/* 霓虹小队交锋：原创俯视角 AI 小队对战、枪械经济、排位与皮肤宝箱。 */
+(function () {
+  'use strict';
+  const SAVE_KEY = 'squad-ops';
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => [...document.querySelectorAll(s)];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  const WEAPONS = [
+    { id: 'pistol', name: '训练手枪', type: '副武器', xp: 0, price: 0, dmg: 25, rate: .27, mag: 12, reload: .85, spread: .035, range: 520, pellets: 1, speed: 760 },
+    { id: 'smg', name: '蜂刺冲锋枪', type: '冲锋枪', xp: 120, price: 650, dmg: 17, rate: .075, mag: 32, reload: 1.25, spread: .085, range: 470, pellets: 1 },
+    { id: 'rifle', name: '脉冲突击步枪', type: '步枪', xp: 320, price: 1500, dmg: 24, rate: .105, mag: 30, reload: 1.45, spread: .045, range: 680, pellets: 1 },
+    { id: 'shotgun', name: '裂隙霰弹枪', type: '霰弹', xp: 620, price: 2400, dmg: 12, rate: .72, mag: 7, reload: 1.75, spread: .19, range: 330, pellets: 7 },
+    { id: 'dmr', name: '长弓精确步枪', type: '精确射手', xp: 950, price: 3400, dmg: 52, rate: .34, mag: 12, reload: 1.55, spread: .012, range: 850, pellets: 1 },
+    { id: 'lmg', name: '堡垒轻机枪', type: '机枪', xp: 1350, price: 4800, dmg: 22, rate: .085, mag: 80, reload: 2.35, spread: .07, range: 650, pellets: 1 },
+    { id: 'sniper', name: '彗星狙击枪', type: '狙击', xp: 1850, price: 6800, dmg: 92, rate: 1.05, mag: 5, reload: 2.05, spread: .003, range: 1050, pellets: 1 },
+    { id: 'revolver', name: '雷霆左轮', type: '重型手枪', xp: 2400, price: 8200, dmg: 68, rate: .52, mag: 6, reload: 1.65, spread: .025, range: 650, pellets: 1 },
+    { id: 'carbine', name: '星尘卡宾', type: '能量步枪', xp: 3200, price: 11000, dmg: 31, rate: .095, mag: 36, reload: 1.4, spread: .035, range: 760, pellets: 1 },
+    { id: 'cannon', name: '黄昏主炮', type: '传说重武器', xp: 4300, price: 15000, dmg: 74, rate: .48, mag: 10, reload: 2.2, spread: .055, range: 820, pellets: 2 }
+  ];
+  const SKINS = [
+    { id: 'default', name: '霓虹蓝', rarity: '普通', color: '#55d7ff' },
+    { id: 'crimson', name: '赤红协议', rarity: '普通', color: '#ff5d7a' },
+    { id: 'mint', name: '薄荷突袭', rarity: '稀有', color: '#6dffb0' },
+    { id: 'violet', name: '紫电幻影', rarity: '稀有', color: '#9b7cff' },
+    { id: 'gold', name: '黄金黄昏', rarity: '史诗', color: '#ffd166' },
+    { id: 'arctic', name: '极地白蓝', rarity: '史诗', color: '#dff8ff' },
+    { id: 'dragon', name: '龙焰涂装', rarity: '传说', color: '#ff8a3d' },
+    { id: 'void', name: '虚空星辉', rarity: '传说', color: '#e3b8ff' }
+  ];
+  const MODES = [
+    { id: 'ffa', name: '10 人个人战', desc: '所有人各自为战，先达 25 杀', total: 10, target: 25, team: false },
+    { id: 'team5', name: '5v5 同台竞技', desc: '玩家 +4 AI 对阵 5 AI，目标 30 杀', total: 10, target: 30, team: true, size: 5 },
+    { id: 'duel', name: '1v1 单挑', desc: '一局定胜负，先达 5 杀', total: 2, target: 5, team: true, size: 1 },
+    { id: 'team3', name: '3v3 小队战', desc: '三人战术小队，目标 15 杀', total: 6, target: 15, team: true, size: 3 },
+    { id: 'knife', name: '拼刀模式', desc: '仅近战，6 人混战，目标 15 杀', total: 6, target: 15, team: false, knife: true }
+  ];
+  const MAPS = [
+    { name: '霓虹停车场', desc: '矩形掩体与中央通道', blocks: [[420,245,160,130],[210,120,120,42],[670,455,130,42],[180,455,110,70],[710,110,110,70]] },
+    { name: '雨夜集装箱', desc: '狭长箱阵，适合步枪', blocks: [[300,90,70,210],[630,320,70,210],[455,250,90,120],[120,330,150,55],[730,210,150,55]] },
+    { name: '中央交叉路口', desc: '四面绕柱，近距离交火', blocks: [[455,120,90,90],[455,410,90,90],[250,265,90,90],[660,265,90,90],[455,265,90,90]] },
+    { name: '旧城区巷道', desc: '非对称拐角与长枪线', blocks: [[180,170,210,55],[610,170,210,55],[330,390,55,150],[620,300,55,170],[470,250,120,55]] },
+    { name: '屋顶停机坪', desc: '开阔地与小型掩体', blocks: [[470,285,60,60],[250,180,100,45],[650,180,100,45],[250,420,100,45],[650,420,100,45]] },
+    { name: '地铁维修站', desc: '长条障碍，适合机枪压制', blocks: [[170,180,260,48],[570,180,260,48],[170,392,260,48],[570,392,260,48],[470,285,60,70]] },
+    { name: '黄昏货运码头', desc: '错落货箱，近战与狙击并存', blocks: [[120,110,130,80],[330,210,130,80],[560,110,130,80],[760,250,120,90],[210,430,150,70],[560,430,150,70]] }
+  ];
+  const BOT_NAMES = ['夜枭','脉冲','灰鲨','Luna','K-07','北冕','赤狐','回声','钛狼','星砂','乌鸦','白噪'];
+
+  const defaultState = () => ({ xp: 0, coins: 1200, rp: 1000, wins: 0, losses: 0, kills: 0, owned: ['pistol'], selected: 'pistol', skins: ['default'], skin: 'default', history: [] });
+  let save = defaultState();
+  let selectedMode = 'team5', selectedMap = 0, difficulty = 3;
+  let toastTimer;
+
+  function toast(msg) {
+    const el = $('#toast'); el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+  function rankTier(rp) {
+    if (rp >= 2600) return '战神';
+    if (rp >= 2200) return '大师';
+    if (rp >= 1800) return '钻石';
+    if (rp >= 1500) return '铂金';
+    if (rp >= 1300) return '黄金';
+    if (rp >= 1150) return '白银';
+    return '青铜';
+  }
+  function persist() {
+    try { localStorage.setItem('qilu-save:squad-ops', JSON.stringify({ data: save, updatedAt: new Date().toISOString() })); } catch (_) {}
+    if (window.QiluCloudSave) QiluCloudSave.save(SAVE_KEY, save, 1);
+  }
+
+  function render() {
+    $('#xpVal').textContent = save.xp;
+    $('#coinVal').textContent = save.coins;
+    $('#rankVal').textContent = save.rp;
+    $('#rankTier').textContent = rankTier(save.rp);
+    $('#rankPoints').textContent = `${save.rp} RP`;
+    $('#rankRecord').textContent = `${save.wins} 胜 ${save.losses} 负`;
+
+    $('#weaponGrid').innerHTML = WEAPONS.map(w => {
+      const owned = save.owned.includes(w.id);
+      const canXp = save.xp >= w.xp;
+      return `<button class="weapon-card ${save.selected === w.id ? 'selected' : ''} ${owned ? '' : 'locked'}" data-weapon="${w.id}">
+        <span class="wtype">${w.type}</span><b>${w.name}</b>
+        <small>伤害 ${w.dmg}${w.pellets > 1 ? `×${w.pellets}` : ''} · 弹匣 ${w.mag} · 射速 ${(60 / w.rate).toFixed(0)}/分</small>
+        <div class="${owned ? 'use' : 'price'}">${owned ? (save.selected === w.id ? '已装备' : '点击装备') : (canXp ? `${w.price} 金币购买` : `${w.xp} 经验 / ${w.price} 金币`)}</div>
+      </button>`;
+    }).join('');
+    $$('[data-weapon]').forEach(btn => btn.addEventListener('click', () => {
+      const w = WEAPONS.find(x => x.id === btn.dataset.weapon);
+      if (save.owned.includes(w.id)) { save.selected = w.id; persist(); render(); return; }
+      if (save.xp < w.xp) return toast(`经验不足：需要 ${w.xp} XP`);
+      if (save.coins < w.price) return toast(`金币不足：需要 ${w.price}`);
+      save.coins -= w.price; save.owned.push(w.id); save.selected = w.id; persist(); render(); toast(`已解锁并装备 ${w.name}`);
+    }));
+
+    $('#modeGrid').innerHTML = MODES.map(m => `<button class="chip ${selectedMode === m.id ? 'on' : ''}" data-mode="${m.id}">${m.name}<small>${m.desc}</small></button>`).join('');
+    $$('[data-mode]').forEach(b => b.onclick = () => { selectedMode = b.dataset.mode; render(); });
+    $('#mapGrid').innerHTML = MAPS.map((m, i) => `<button class="map-card ${selectedMap === i ? 'on' : ''}" data-map="${i}">${i + 1}. ${m.name}<small>${m.desc}</small></button>`).join('');
+    $$('[data-map]').forEach(b => b.onclick = () => { selectedMap = Number(b.dataset.map); render(); });
+    $('#difficulty').value = difficulty;
+    $('#diffLabel').textContent = `AI 难度 · ${difficulty} 阶`;
+
+    $('#skinSelect').innerHTML = SKINS.map(s => `<option value="${s.id}" ${save.skin === s.id ? 'selected' : ''}>${s.name} · ${s.rarity}</option>`).join('');
+    $('#skinSelect').onchange = (e) => {
+      if (!save.skins.includes(e.target.value)) return;
+      save.skin = e.target.value; persist(); render();
+    };
+    $('#skinGrid').innerHTML = SKINS.map(s => `<div class="skin ${save.skin === s.id ? 'on' : ''}" data-skin="${s.id}">
+      <i style="background:linear-gradient(120deg,${s.color},#111827)"></i><b>${s.name}</b><small>${s.rarity}${save.skins.includes(s.id) ? ' · 已拥有' : ''}</small></div>`).join('');
+    $$('[data-skin]').forEach(el => el.onclick = () => {
+      const id = el.dataset.skin;
+      if (!save.skins.includes(id)) return toast('通过皮肤宝箱解锁该涂装');
+      save.skin = id; persist(); render();
+    });
+    $('#historyList').innerHTML = save.history.length ? save.history.slice(0, 10).map(h =>
+      `<div class="history-row ${h.win ? 'win' : 'lose'}"><b>${h.win ? '胜利' : '失败'} · ${h.mode}</b><span>${h.kills}杀 · ${h.rp >= 0 ? '+' : ''}${h.rp} RP</span></div>`).join('')
+      : '<p class="muted">还没有对局记录。完成第一场 AI 战斗后会显示在这里。</p>';
+  }
+
+  $('#crateBtn').onclick = () => {
+    if (save.coins < 600) return toast('金币不足，宝箱需要 600');
+    save.coins -= 600;
+    const pool = SKINS.filter(s => !save.skins.includes(s.id));
+    const rarityRoll = Math.random();
+    const rarity = rarityRoll > .94 ? '传说' : rarityRoll > .78 ? '史诗' : rarityRoll > .48 ? '稀有' : '普通';
+    let candidates = pool.filter(s => s.rarity === rarity);
+    if (!candidates.length) candidates = pool.length ? pool : SKINS;
+    const got = candidates[Math.floor(Math.random() * candidates.length)];
+    if (save.skins.includes(got.id)) {
+      save.coins += 250; toast(`重复涂装折算 250 金币：${got.name}`);
+    } else {
+      save.skins.push(got.id); save.skin = got.id; toast(`获得 ${got.rarity} 涂装：${got.name}`);
+    }
+    persist(); render();
+  };
+
+  /* ---------------- 战斗引擎 ---------------- */
+  const canvas = $('#gameCanvas'), ctx = canvas.getContext('2d');
+  const W = 1000, H = 620;
+  const keys = {}, mouse = { x: 500, y: 300, down: false };
+  let game = null, raf = 0, lastT = 0;
+
+  function spawnPoints(team) {
+    const left = [{ x: 54, y: 110 }, { x: 54, y: 230 }, { x: 54, y: 350 }, { x: 54, y: 470 }, { x: 90, y: 560 }];
+    const right = [{ x: 946, y: 110 }, { x: 946, y: 230 }, { x: 946, y: 350 }, { x: 946, y: 470 }, { x: 910, y: 560 }];
+    return team === 'red' ? right : left;
+  }
+  function makeEntity(opts) {
+    const weapon = WEAPONS.find(w => w.id === opts.weapon) || WEAPONS[2];
+    return {
+      id: opts.id, name: opts.name, team: opts.team, isPlayer: !!opts.isPlayer,
+      x: opts.x, y: opts.y, r: 15, hp: 100, armor: 50, angle: 0, weapon,
+      mag: weapon.mag, reload: 0, fireCd: 0, kills: 0, deaths: 0, respawn: 0,
+      ai: opts.ai || null, strafe: Math.random() < .5 ? 1 : -1, think: rand(.1, .6),
+      hitFlash: 0, muzzle: 0
+    };
+  }
+  function startMatch() {
+    const mode = MODES.find(m => m.id === selectedMode);
+    const map = MAPS[selectedMap];
+    const entities = [];
+    let id = 0;
+    const playerWeapon = mode.knife ? WEAPONS[0] : WEAPONS.find(w => w.id === save.selected);
+    const p = makeEntity({ id: id++, name: '你', team: mode.team ? 'blue' : 'ffa', x: 54, y: 310, isPlayer: true, weapon: playerWeapon.id });
+    entities.push(p);
+
+    const botWeapons = mode.knife ? ['pistol'] : ['smg', 'rifle', 'shotgun', 'dmr', 'lmg'];
+    for (let i = 1; i < mode.total; i++) {
+      let team = 'ffa';
+      if (mode.team) {
+        const blueCount = entities.filter(e => e.team === 'blue').length;
+        team = blueCount < mode.size ? 'blue' : 'red';
+      }
+      const pts = spawnPoints(team);
+      const pt = pts[i % pts.length];
+      const wid = mode.knife ? 'pistol' : botWeapons[Math.min(botWeapons.length - 1, Math.floor(rand(0, 2 + difficulty)))];
+      entities.push(makeEntity({ id: id++, name: BOT_NAMES[(i + selectedMap) % BOT_NAMES.length], team, x: pt.x + rand(-12, 12), y: pt.y + rand(-18, 18), weapon: wid, ai: { reaction: rand(.18, .5) } }));
+    }
+    game = {
+      mode, map, entities, tracers: [], feed: [], blueKills: 0, redKills: 0, playerKills: 0,
+      time: 300, ended: false, paused: false, last: performance.now()
+    };
+    $('#lobby').classList.add('hidden'); $('#battle').classList.remove('hidden');
+    $('#resultLayer').classList.add('hidden'); $('#pauseLayer').classList.add('hidden');
+    $('#objective').textContent = `目标 ${mode.target} 杀`;
+    cancelAnimationFrame(raf); lastT = performance.now(); raf = requestAnimationFrame(loop);
+  }
+
+  function rects() { return MAPS[selectedMap].blocks.map(([x, y, w, h]) => ({ x, y, w, h })); }
+  function collideWalls(e) {
+    for (const r of rects()) {
+      const cx = clamp(e.x, r.x, r.x + r.w), cy = clamp(e.y, r.y, r.y + r.h);
+      let dx = e.x - cx, dy = e.y - cy, d2 = dx * dx + dy * dy;
+      if (d2 < e.r * e.r) {
+        if (d2 > .001) {
+          const d = Math.sqrt(d2), push = e.r - d;
+          e.x += dx / d * push; e.y += dy / d * push;
+        } else {
+          const left = Math.abs(e.x - r.x), right = Math.abs(r.x + r.w - e.x), top = Math.abs(e.y - r.y), bottom = Math.abs(r.y + r.h - e.y);
+          const m = Math.min(left, right, top, bottom);
+          if (m === left) e.x = r.x - e.r; else if (m === right) e.x = r.x + r.w + e.r;
+          else if (m === top) e.y = r.y - e.r; else e.y = r.y + r.h + e.r;
+        }
+      }
+    }
+    e.x = clamp(e.x, 24, W - 24); e.y = clamp(e.y, 24, H - 24);
+  }
+  function rayRect(ox, oy, dx, dy, r) {
+    let tmin = 0, tmax = Infinity;
+    if (Math.abs(dx) < 1e-8) { if (ox < r.x || ox > r.x + r.w) return null; }
+    else {
+      let t1 = (r.x - ox) / dx, t2 = (r.x + r.w - ox) / dx;
+      if (t1 > t2) [t1, t2] = [t2, t1]; tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
+    }
+    if (Math.abs(dy) < 1e-8) { if (oy < r.y || oy > r.y + r.h) return null; }
+    else {
+      let t1 = (r.y - oy) / dy, t2 = (r.y + r.h - oy) / dy;
+      if (t1 > t2) [t1, t2] = [t2, t1]; tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
+    }
+    return tmax >= Math.max(0, tmin) ? Math.max(0, tmin) : null;
+  }
+  function wallDistance(x, y, dx, dy, maxDist) {
+    let best = maxDist;
+    for (const r of rects()) { const t = rayRect(x, y, dx, dy, r); if (t !== null && t < best) best = t; }
+    return best;
+  }
+  function hasLOS(a, b) {
+    const d = dist(a, b), dx = (b.x - a.x) / d, dy = (b.y - a.y) / d;
+    return wallDistance(a.x, a.y, dx, dy, d) >= d - 4;
+  }
+  function rayCircle(ox, oy, dx, dy, target) {
+    const ex = target.x - ox, ey = target.y - oy;
+    const proj = ex * dx + ey * dy;
+    if (proj < 0) return null;
+    const perp2 = ex * ex + ey * ey - proj * proj;
+    const rr = (target.r + 2) ** 2;
+    if (perp2 > rr) return null;
+    const back = Math.sqrt(rr - perp2);
+    return proj - back >= 0 ? proj - back : proj;
+  }
+
+  function addFeed(text, color) {
+    game.feed.unshift({ text, color, life: 4 });
+    game.feed = game.feed.slice(0, 5);
+  }
+  function damage(target, amount, attacker) {
+    if (target.respawn > 0 || target.hp <= 0) return;
+    if (target.armor > 0) {
+      const absorbed = Math.min(target.armor, amount * .55);
+      target.armor -= absorbed; amount -= absorbed;
+    }
+    target.hp -= amount; target.hitFlash = .12;
+    if (target.hp <= 0) kill(target, attacker);
+  }
+  function kill(target, killer) {
+    target.hp = 0; target.deaths++; target.respawn = 2.6; target.mag = target.weapon.mag; target.reload = 0;
+    if (killer && killer !== target) {
+      killer.kills++;
+      if (killer.isPlayer) game.playerKills++;
+      if (game.mode.team) {
+        if (killer.team === 'blue') game.blueKills++; else game.redKills++;
+      }
+      addFeed(`${killer.name} 淘汰 ${target.name}`, killer.team === 'blue' ? '#6dffb0' : '#ff8a9a');
+    } else addFeed(`${target.name} 被淘汰`, '#9aa7c7');
+    checkEnd();
+  }
+  function fire(e, angle) {
+    if (e.fireCd > 0 || e.reload > 0 || e.respawn > 0) return;
+    const w = e.weapon;
+    if (w.id !== 'pistol' && e.mag <= 0) { e.reload = w.reload; return; }
+    if (w.id === 'pistol' && e.mag <= 0) { e.reload = w.reload; return; }
+    if (w.id === 'knife' || game.mode.knife) {
+      e.fireCd = .42; e.muzzle = .08;
+      for (const t of game.entities) {
+        if (t === e || t.respawn > 0 || !sameEnemy(e, t)) continue;
+        const d = dist(e, t);
+        const da = Math.atan2(t.y - e.y, t.x - e.x);
+        let diff = Math.abs(((angle - da + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+        if (d < 42 && diff < 1.0) damage(t, 58, e);
+      }
+      return;
+    }
+    if (e.mag <= 0) return;
+    e.mag--; e.fireCd = w.rate; e.muzzle = .055;
+    const pellets = w.pellets || 1;
+    for (let i = 0; i < pellets; i++) {
+      const a = angle + rand(-w.spread, w.spread);
+      const dx = Math.cos(a), dy = Math.sin(a);
+      const wallD = wallDistance(e.x, e.y, dx, dy, w.range);
+      let hitT = wallD, hit = null;
+      for (const t of game.entities) {
+        if (t === e || t.respawn > 0 || !sameEnemy(e, t)) continue;
+        const tt = rayCircle(e.x, e.y, dx, dy, t);
+        if (tt !== null && tt < hitT) { hitT = tt; hit = t; }
+      }
+      const ex = e.x + dx * hitT, ey = e.y + dy * hitT;
+      game.tracers.push({ x1: e.x + dx * 18, y1: e.y + dy * 18, x2: ex, y2: ey, life: .09, color: e.isPlayer ? '#8df3ff' : (e.team === 'blue' ? '#7cffc0' : '#ff7d94') });
+      if (hit) damage(hit, w.dmg * rand(.9, 1.12), e);
+    }
+  }
+  function sameEnemy(a, b) {
+    if (a.team === 'ffa' || b.team === 'ffa') return a.id !== b.id;
+    return a.team !== b.team;
+  }
+  function reload(e) {
+    if (e.reload > 0 || e.mag >= e.weapon.mag || game.mode.knife) return;
+    e.reload = e.weapon.reload;
+  }
+
+  function updatePlayer(dt) {
+    const p = game.entities[0];
+    if (p.respawn > 0) return;
+    let mx = 0, my = 0;
+    if (keys.KeyW) my--; if (keys.KeyS) my++; if (keys.KeyA) mx--; if (keys.KeyD) mx++;
+    const len = Math.hypot(mx, my) || 1;
+    const speed = keys.ShiftLeft || keys.ShiftRight ? 245 : 185;
+    p.x += mx / len * speed * dt; p.y += my / len * speed * dt;
+    collideWalls(p);
+    p.angle = Math.atan2(mouse.y - p.y, mouse.x - p.x);
+    if (mouse.down) fire(p, p.angle);
+    if (keys.KeyR) reload(p);
+  }
+
+  function updateBot(e, dt) {
+    if (e.respawn > 0) return;
+    e.think -= dt;
+    if (e.think <= 0) { e.strafe = Math.random() < .5 ? 1 : -1; e.think = rand(.45, 1.2); }
+    let target = null, best = Infinity;
+    for (const t of game.entities) {
+      if (t === e || t.respawn > 0 || !sameEnemy(e, t)) continue;
+      const d = dist(e, t);
+      if (d < best) { best = d; target = t; }
+    }
+    if (!target) return;
+    const d = best, los = hasLOS(e, target);
+    const ang = Math.atan2(target.y - e.y, target.x - e.x);
+    const diff = difficulty;
+    e.angle += clamp(((ang - e.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI, -4 * dt, 4 * dt);
+    let moveX = 0, moveY = 0;
+    const knife = game.mode.knife;
+    const preferred = knife ? 20 : (e.weapon.range * .62);
+    if (!los || d > preferred + 50) { moveX = Math.cos(ang); moveY = Math.sin(ang); }
+    else if (d < preferred - 90) { moveX = -Math.cos(ang); moveY = -Math.sin(ang); }
+    else { moveX = Math.cos(ang + Math.PI / 2) * e.strafe; moveY = Math.sin(ang + Math.PI / 2) * e.strafe; }
+    const speed = (knife ? 190 : 145) + diff * 9;
+    e.x += moveX * speed * dt; e.y += moveY * speed * dt; collideWalls(e);
+    if (los && d < e.weapon.range && e.fireCd <= 0 && e.reload <= 0) {
+      const error = game.mode.knife ? 0 : (.13 - diff * .018 + (d / e.weapon.range) * .035);
+      fire(e, ang + rand(-error, error));
+    }
+    if (e.mag <= 0 && e.reload <= 0) reload(e);
+  }
+
+  function update(dt) {
+    game.time -= dt;
+    if (game.time <= 0) { game.time = 0; endByTime(); return; }
+    updatePlayer(dt);
+    for (const e of game.entities) {
+      e.fireCd = Math.max(0, e.fireCd - dt);
+      e.hitFlash = Math.max(0, e.hitFlash - dt); e.muzzle = Math.max(0, e.muzzle - dt);
+      if (e.reload > 0) {
+        e.reload -= dt;
+        if (e.reload <= 0) { e.reload = 0; e.mag = e.weapon.mag; }
+      }
+      if (e.respawn > 0) {
+        e.respawn -= dt;
+        if (e.respawn <= 0) {
+          const pts = spawnPoints(e.team === 'red' ? 'red' : 'blue');
+          const pt = pts[e.id % pts.length];
+          e.x = pt.x; e.y = pt.y; e.hp = 100; e.armor = 50; e.mag = e.weapon.mag;
+        }
+      } else if (!e.isPlayer) updateBot(e, dt);
+    }
+    for (const tr of game.tracers) tr.life -= dt;
+    game.tracers = game.tracers.filter(t => t.life > 0);
+    for (const f of game.feed) f.life -= dt;
+    game.feed = game.feed.filter(f => f.life > 0);
+    updateHud();
+  }
+
+  function updateHud() {
+    const p = game.entities[0];
+    $('#hpBar').style.width = `${clamp(p.hp, 0, 100)}%`;
+    $('#hpText').textContent = p.respawn > 0 ? `${Math.ceil(p.respawn)}s 后重生` : Math.max(0, Math.ceil(p.hp));
+    $('#ammoText').textContent = p.reload > 0 ? '换弹中' : `${p.mag}/${p.weapon.mag}`;
+    $('#weaponName').textContent = game.mode.knife ? '战术匕首' : p.weapon.name;
+    $('#teamBlue').textContent = game.mode.team ? `蓝队 ${game.blueKills}` : `我的击杀 ${game.playerKills}`;
+    $('#teamRed').textContent = game.mode.team ? `红队 ${game.redKills}` : `目标 ${game.mode.target}`;
+    $('#playerKda').textContent = `${p.kills} 杀 / ${p.deaths} 亡`;
+    const m = Math.floor(game.time / 60), s = Math.floor(game.time % 60);
+    $('#timer').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    $('#killFeed').innerHTML = game.feed.map(f => `<div style="color:${f.color}">${f.text}</div>`).join('');
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#101a31'); bg.addColorStop(1, '#080d1a');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(120,160,255,.08)'; ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    for (const r of rects()) {
+      ctx.fillStyle = '#1b2742'; ctx.strokeStyle = 'rgba(130,170,255,.28)'; ctx.lineWidth = 2;
+      ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeRect(r.x, r.y, r.w, r.h);
+      ctx.strokeStyle = 'rgba(255,255,255,.05)';
+      for (let x = r.x + 12; x < r.x + r.w; x += 24) { ctx.beginPath(); ctx.moveTo(x, r.y + 5); ctx.lineTo(x, r.y + r.h - 5); ctx.stroke(); }
+    }
+    for (const tr of game.tracers) {
+      ctx.strokeStyle = tr.color; ctx.globalAlpha = clamp(tr.life / .09, 0, 1); ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    for (const e of game.entities) {
+      if (e.respawn > 0) continue;
+      const color = e.isPlayer ? SKINS.find(s => s.id === save.skin)?.color || '#55d7ff' : e.team === 'blue' ? '#6dffb0' : e.team === 'red' ? '#ff5d7a' : '#ffd166';
+      ctx.save(); ctx.translate(e.x, e.y);
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(3, 5, 17, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.rotate(e.angle);
+      ctx.fillStyle = '#0b1020'; ctx.strokeStyle = color; ctx.lineWidth = 3;
+      ctx.fillRect(8, -4, e.weapon.id === 'sniper' ? 28 : 20, 8); ctx.strokeRect(8, -4, e.weapon.id === 'sniper' ? 28 : 20, 8);
+      if (e.muzzle > 0) { ctx.fillStyle = '#ffe69a'; ctx.beginPath(); ctx.arc(31, 0, 7, 0, Math.PI * 2); ctx.fill(); }
+      ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fillStyle = e.hitFlash > 0 ? '#fff' : color; ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#10172a'; ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(e.x - 18, e.y - 27, 36, 5);
+      ctx.fillStyle = color; ctx.fillRect(e.x - 18, e.y - 27, 36 * clamp(e.hp / 100, 0, 1), 5);
+      if (e.isPlayer) { ctx.fillStyle = '#fff'; ctx.font = '900 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText('你', e.x, e.y - 34); ctx.textAlign = 'left'; }
+    }
+    const p = game.entities[0];
+    if (p.respawn > 0) {
+      ctx.fillStyle = 'rgba(3,6,14,.55)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#fff'; ctx.font = '900 34px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText(`${Math.ceil(p.respawn)} 秒后重返战场`, W / 2, H / 2); ctx.textAlign = 'left';
+    }
+  }
+
+  function loop(t) {
+    if (!game || game.ended) return;
+    const dt = Math.min(.033, (t - lastT) / 1000); lastT = t;
+    if (!game.paused) update(dt);
+    draw();
+    raf = requestAnimationFrame(loop);
+  }
+  function checkEnd() {
+    if (game.ended) return;
+    const m = game.mode;
+    if (m.team) {
+      if (game.blueKills >= m.target || game.redKills >= m.target) finish(game.blueKills > game.redKills);
+    } else if (game.playerKills >= m.target) finish(true);
+  }
+  function endByTime() {
+    if (game.mode.team) finish(game.blueKills > game.redKills);
+    else {
+      const best = Math.max(...game.entities.map(e => e.kills));
+      finish(game.playerKills >= best);
+    }
+  }
+  function finish(win) {
+    if (game.ended) return;
+    game.ended = true; cancelAnimationFrame(raf); mouse.down = false;
+    const p = game.entities[0];
+    const kills = p.kills;
+    const xp = Math.round(70 + kills * 22 + (win ? 130 : 35) + difficulty * 18);
+    const coins = Math.round(55 + kills * 13 + (win ? 115 : 30) + difficulty * 10);
+    const rpDelta = win ? Math.round(18 + difficulty * 3 + kills * .8) : -Math.round(7 + difficulty * 2);
+    save.xp += xp; save.coins += coins; save.kills += kills; save.rp = Math.max(0, save.rp + rpDelta);
+    if (win) save.wins++; else save.losses++;
+    save.history.unshift({ mode: game.mode.name, win, kills, rp: rpDelta, at: Date.now() });
+    save.history = save.history.slice(0, 20); persist();
+    $('#resultKicker').textContent = win ? 'VICTORY' : 'DEFEAT';
+    $('#resultTitle').textContent = win ? '胜利' : '战败';
+    $('#resultStats').innerHTML = `
+      <div><b>${kills}</b><span>击杀</span></div><div><b>${p.deaths}</b><span>阵亡</span></div>
+      <div><b>${game.mode.team ? `${game.blueKills}:${game.redKills}` : game.playerKills}</b><span>比分</span></div>
+      <div><b>${difficulty}阶</b><span>难度</span></div>`;
+    $('#rewardLine').innerHTML = `经验 +${xp} · 金币 +${coins} · 排位 ${rpDelta >= 0 ? '+' : ''}${rpDelta} RP<br>当前段位：${rankTier(save.rp)}（${save.rp} RP）`;
+    $('#resultLayer').classList.remove('hidden');
+    render();
+  }
+  function quitToLobby() {
+    game = null; cancelAnimationFrame(raf);
+    $('#battle').classList.add('hidden'); $('#lobby').classList.remove('hidden'); render();
+  }
+
+  $('#startBtn').onclick = startMatch;
+  $('#againBtn').onclick = startMatch;
+  $('#backLobbyBtn').onclick = quitToLobby;
+  $('#quitBtn').onclick = quitToLobby;
+  $('#resumeBtn').onclick = () => { if (game) { game.paused = false; $('#pauseLayer').classList.add('hidden'); lastT = performance.now(); } };
+  $('#difficulty').oninput = (e) => { difficulty = Number(e.target.value); $('#diffLabel').textContent = `AI 难度 · ${difficulty} 阶`; };
+  window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (e.code === 'Escape' && game && !game.ended) {
+      game.paused = !game.paused;
+      $('#pauseLayer').classList.toggle('hidden', !game.paused);
+      lastT = performance.now();
+    }
+  });
+  window.addEventListener('keyup', (e) => keys[e.code] = false);
+  canvas.addEventListener('mousemove', (e) => {
+    const r = canvas.getBoundingClientRect();
+    mouse.x = (e.clientX - r.left) * W / r.width; mouse.y = (e.clientY - r.top) * H / r.height;
+  });
+  canvas.addEventListener('mousedown', () => { mouse.down = true; });
+  window.addEventListener('mouseup', () => { mouse.down = false; });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  async function boot() {
+    if (window.QiluCloudSave) {
+      const cloud = await QiluCloudSave.load(SAVE_KEY, defaultState());
+      save = Object.assign(defaultState(), cloud || {});
+      if (!Array.isArray(save.owned) || !save.owned.includes('pistol')) save.owned = ['pistol', ...(save.owned || [])];
+    }
+    render();
+  }
+  boot();
+})();
