@@ -1,161 +1,134 @@
-# 棋路 · 自建排行榜 API
+# 棋路 · 万象互动馆 API v2
 
-这是「棋路 · 国际象棋学习室」的零依赖 Node.js 服务端，用来把人机/好友对局结果同步到公共排行榜。前端仍可离线运行；只有在“棋谱与训练工具 → 云端 API”中填写 API 地址后才会联网同步。
+「棋路 · 国际象棋学习室」与「万象互动馆」的同源 Node.js 服务端。v2 针对早期版本的四个缺陷做了完整重写：
+
+1. **账号体系**：用户名 + 密码（scrypt 散列）、HttpOnly 会话 Cookie；游客身份用一次性 secret 鉴权，注册后可把游客战绩合并进账号。
+2. **服务端仲裁与防刷**：每局棋谱由内置棋规引擎整局重放，非法着法 / 结果不一致直接拒收；ELO 由服务端计算；带幂等键、重复棋谱唯一索引、上报频率与每日额度、登录失败锁定和全局限流。
+3. **持久化与运维**：默认 SQLite（WAL），可通过 `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` 切换到 Turso(libSQL)；内置定时快照备份、JSON 导出、安全响应头与可选 HTTPS。
+4. **服务器中转房间**：好友房不再依赖 WebRTC 打洞。SSE 下行 + POST 上行，服务端校验轮次与每一步合法性，支持断线重连同步、认输、重开和心跳回收。
+
+前端构建产物在 `public/`，与 API 同源提供，无需单独配置 CORS。
 
 ## 本地运行
 
-需要 Node.js 18 或更新版本。
+需要 **Node.js 22+**（使用内置 `node:sqlite`，无需 `npm install` 任何依赖）。
 
 ```bash
 cd qilu-api
 npm start
 ```
 
-默认监听 `http://localhost:8787`。
+默认监听 `http://localhost:8787`，首页即门户，象棋页为 `/chess.html`。
 
-如果希望 API 与网页同源访问，把主 HTML 复制为：
+测试：
 
-```text
-qilu-api/public/index.html
-```
-
-然后打开 `http://localhost:8787/`。服务端会同时提供网页和 API，前端会自动使用当前域名作为 API Base。
-
-Windows 也可以右键使用 PowerShell 运行：
-
-```powershell
-./启动API.ps1
+```bash
+npm test
+# 或分别运行
+node test/chess.test.js   # 棋规引擎 perft 等 24 项
+node test/api.test.js     # 账号/仲裁/幂等/镜像计分/房间/SSE/备份等 21 项
 ```
 
 ## 环境变量
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `PORT` | `8787` | 监听端口，云平台通常会自动注入 |
-| `HOST` | `0.0.0.0` | 监听地址 |
-| `DATA_FILE` | `./data.json` | JSON 数据文件路径 |
-| `PUBLIC_DIR` | `./public` | 同源静态网页目录 |
-| `CORS_ORIGIN` | `*` | 允许的前端来源；正式使用建议改成你的网页域名 |
-| `MAX_MATCHES_STORED` | `5000` | 最多保留多少条对局记录 |
+| `PORT` / `HOST` | `8787` / `0.0.0.0` | 监听地址 |
+| `DATA_DIR` | `./data` | SQLite 与备份目录 |
+| `PUBLIC_DIR` | `./public` | 同源静态站点目录 |
+| `CORS_ORIGIN` | `*` | 允许的跨域来源；带 Cookie 时会回显具体 Origin |
+| `TURSO_DATABASE_URL` | 无 | 设置后改用 Turso/libSQL HTTP 驱动 |
+| `TURSO_AUTH_TOKEN` | 无 | Turso 访问令牌 |
+| `ADMIN_TOKEN` | 无 | 设置后才开放 `/api/admin/*`（`X-Admin-Token` 头） |
+| `TLS_KEY` / `TLS_CERT` | 无 | 配置 PEM 私钥与证书后直接以 HTTPS 启动 |
+| `RATE_POST` / `RATE_AUTH` / `RATE_REGISTER` / `RATE_MATCH` | `40` / `10` / `5` / `30` | 各滑窗限流阈值（次/分钟，注册为次/小时） |
+| `RATE_ROOM_BURST` / `RATE_ROOM_RATE` | `30` / `4` | 房间操作令牌桶容量与每秒补充 |
 
-示例：
+## 主要 API
 
-```bash
-PORT=8787 CORS_ORIGIN=https://your-app.example.com npm start
-```
+### 公开
 
-## API
+- `GET /api/health`：版本、存储驱动、房间数等。
+- `GET /api/stats`、`GET /api/leaderboard?limit=`。
+- `POST /api/players`：创建游客身份（返回 `playerId` 与 `secret`，secret 只存散列）。
+- `GET /api/players/:id`、`GET /api/players/:id/matches`。
 
-### 健康检查
+### 账号
 
-```http
-GET /api/health
-```
+- `POST /api/auth/register` `{username,password,displayName?}`
+- `POST /api/auth/login` / `POST /api/auth/logout`
+- `GET  /api/auth/me`
+- `POST /api/auth/password`（修改密码并踢掉其他会话）
+- `POST /api/auth/bind`（登录后把当前游客战绩并入账号）
 
-返回：
-
-```json
-{ "ok": true, "app": "qilu-chess-api", "version": "1.0.0" }
-```
-
-### 提交对局
+### 对局
 
 ```http
 POST /api/matches
 Content-Type: application/json
+Cookie: qilu_sid=...        # 或 Authorization: Bearer <游客 secret>
 ```
-
-请求体：
 
 ```json
 {
-  "playerId": "p_xxx",
-  "name": "棋手A",
-  "mode": "ai",
+  "matchId": "客户端幂等 ID",
+  "mode": "friend-p2p",
   "result": "win",
-  "delta": 18,
-  "ratingBefore": 800,
-  "rating": 818,
-  "opponentRating": 1050,
-  "reason": "checkmate",
-  "pgn": "1. e4 e5 ...",
-  "at": "2026-12-26T00:00:00.000Z"
+  "pgn": "1. f3 e5 2. g4 Qh4# 0-1",
+  "playerColor": "w",
+  "opponentId": "p_xxx",
+  "opponentRating": 1200
 }
 ```
 
-`result` 只接受 `win`、`loss`、`draw`。如果提供 `ratingBefore`，服务端会按与前端一致的 ELO 公式重算积分，避免完全信任客户端的 `delta`。
+返回 `verdict`：`engine-verified`（已仲裁计分）、`duplicate`（幂等重复）、`unrated-*`（棋谱过短/过快/超额度，存谱但不计分）、`mismatch`（声明结果与引擎重放不一致，409）、`rejected`（非法棋谱，400）、`rate-limited`（429）。
 
-### 排行榜
+### 好友房间（服务器中转）
 
-```http
-GET /api/leaderboard?limit=100
-```
+- `POST /api/rooms` → `{roomId, token, color}`
+- `POST /api/rooms/:id/join`
+- `GET  /api/rooms/:id/stream?token=`（SSE）
+- `POST /api/rooms/:id/move` `{token, uci}`
+- `POST /api/rooms/:id/action` `{token, type: hello|reset|flag, ...}`
+- `GET  /api/rooms/:id`、`DELETE /api/rooms/:id`
 
-### 玩家资料
+房间 15 秒心跳，空闲 2 小时回收，最多 500 个并发房间。
 
-```http
-GET /api/players/:playerId
-POST /api/players
-```
+### 管理（需 `ADMIN_TOKEN`）
 
-### 对局记录
+- `GET  /api/admin/backups`
+- `POST /api/admin/backup`
+- `GET  /api/admin/backup/:file`
+- `GET  /api/admin/export`（JSON 全量导出）
 
-```http
-GET /api/matches?playerId=p_xxx&limit=50
-```
+SQLite 每 6 小时 `VACUUM INTO` 一致快照，保留最近 8 份，进程退出前再打一份。
 
-## 部署到公网
+## 部署
 
-### 方案 A：Render / Railway / Fly 等容器平台
+### Render（免费档）
 
-1. 把整个 `qilu-api` 目录上传到 GitHub 仓库。
-2. 新建 Web Service，启动命令使用 `npm start` 或 `node server.js`。
-3. 平台注入 `PORT` 后即可获得 HTTPS 域名。
-4. 如需持久化，挂载磁盘并把 `DATA_FILE` 指向磁盘目录，例如 `/data/data.json`。
-5. 在网页“云端 API”中填写服务域名，例如 `https://your-service.onrender.com`。
+仓库自带 `render.yaml` 与 `Dockerfile`：
 
-仓库内已提供 `Dockerfile`，也可直接构建镜像：
+1. 把本目录推到 GitHub。
+2. Render → New → Blueprint，选择仓库；健康检查路径已是 `/api/health`。
+3. 平台自动注入 `PORT` 并提供 HTTPS 域名。
+
+> **注意**：免费档没有持久磁盘，重新部署后 SQLite 数据会清空。长期使用请二选一：
+> - 创建 Turso 数据库，在 Render 环境变量配置 `TURSO_DATABASE_URL` 与 `TURSO_AUTH_TOKEN`；
+> - 或挂载持久磁盘并把 `DATA_DIR` 指向挂载路径。
+>
+> 建议同时设置长随机串 `ADMIN_TOKEN`，用于手动备份与导出。
+
+### 自有服务器
 
 ```bash
-docker build -t qilu-chess-api .
-docker run -p 8787:8787 -v qilu-data:/data -e DATA_FILE=/data/data.json qilu-chess-api
+node server.js
 ```
 
-### 方案 B：自己的云服务器和域名
+用 Caddy/Nginx 反代并自动签发证书；或直接配置 `TLS_KEY`、`TLS_CERT` 由 Node 提供 HTTPS。
 
-```bash
-npm start
-```
+## 前端说明
 
-用 Nginx/Caddy 反向代理到 `127.0.0.1:8787`，再用 certbot 或 Caddy 自动申请 HTTPS 证书。域名解析的 A/AAAA 记录指向服务器公网 IP。
-
-Caddy 示例：
-
-```text
-chess-api.example.com {
-    reverse_proxy 127.0.0.1:8787
-}
-```
-
-如果网页和 API 使用同一个域名，可把 HTML 放进 `public/`，实现同源访问，不需要额外配置 CORS。
-
-### 方案 C：临时内网穿透
-
-仅适合演示，不适合长期使用。
-
-Windows 可直接运行：
-
-```powershell
-./启动公网隧道.ps1
-```
-
-脚本会启动本地 API，并通过系统自带 SSH 连接 localhost.run。看到 `https://xxxx.lhr.life` 后，把该地址填入前端“云端 API”设置。也可以使用 cloudflared、ngrok 等把本机 `8787` 端口映射为临时 HTTPS 地址。
-
-免费临时域名可能限速、更换或断开；电脑休眠、关机或进程退出后服务不可用。
-
-## 当前限制
-
-- `playerId` 保存在浏览器 localStorage，清除浏览器数据后会生成新身份；还不是账号系统。
-- 对局结果由客户端上报，服务端只做基础校验和 ELO 重算，没有棋谱引擎仲裁、防刷、限流和登录鉴权。
-- JSON 文件适合小规模朋友局；多人长期使用建议迁移到 SQLite/PostgreSQL，并增加账号、限流、HTTPS 和备份。
-- 好友 P2P 对战仍通过 WebRTC 直连，API 负责排行榜，不负责实时棋步转发。
+- 门户构建：在构建工作区执行 `node build.mjs --server`，产物 `dist/` 复制到 `public/`；`node build.mjs` 产出单文件离线版。
+- 象棋页通过 `tools/patch_chess.mjs` 对原始 HTML 打补丁接入上述接口（幂等，可重复执行）。
+- 账号会话依赖 HttpOnly Cookie；跨域部署时前端 `credentials:'include'`，且 `CORS_ORIGIN` 不能为 `*` 与凭据同时使用（服务端会回显具体 Origin）。

@@ -1,6 +1,10 @@
 node_modules/
+data/
 data.json
 data.json.tmp
+*.db
+*.db-wal
+*.db-shm
 *.log
 *.pid
 tools/

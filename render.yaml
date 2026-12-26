@@ -9,5 +9,11 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # 本服务使用 Node 22 内置的 node:sqlite
+      - key: NODE_VERSION
+        value: "22"
       - key: CORS_ORIGIN
         value: "*"
+      # 可选（在 Render 控制台自行添加）：
+      #   TURSO_DATABASE_URL / TURSO_AUTH_TOKEN  迁移到 Turso 持久数据库
+      #   ADMIN_TOKEN                            开启 /api/admin/* 备份与导出接口

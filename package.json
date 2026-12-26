@@ -1,15 +1,16 @@
 {
   "name": "qilu-chess-api",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "棋路国际象棋学习室的零依赖休闲排行榜与对局同步 API",
+  "description": "棋路国际象棋学习室：账号体系、引擎仲裁 ELO、服务器中转房间、SQLite/Turso 存储与备份",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "test": "node test/chess.test.js && node test/api.test.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "license": "MIT"
 }

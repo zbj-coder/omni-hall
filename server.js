@@ -1,167 +1,111 @@
+'use strict';
 /**
- * 棋路 · 国际象棋学习室 —— 轻量自建 API
- * 零第三方依赖，Node.js 18+ 可直接运行。
+ * 棋路 · 国际象棋学习室 —— 服务端
+ * 零第三方依赖，Node.js 22+（需要 node:sqlite；也可用 Turso 云端数据库）。
  *
- * 接口：
- *   GET  /api/health
- *   POST /api/players
- *   GET  /api/players/:id
- *   POST /api/matches
- *   GET  /api/leaderboard?limit=100
- *   GET  /api/matches?playerId=...&limit=50
- *
- * 说明：这是休闲对局排行榜 API。playerId 由浏览器生成，暂无账号密码、
- * 服务端棋谱仲裁和防作弊；正式公开运营建议替换为数据库并增加鉴权。
+ * 相比最初的“JSON 文件 + 信任客户端”版本，这里补齐了四件事：
+ *   1. 账号体系      → lib/auth.js    scrypt 口令 + HttpOnly 会话 Cookie，游客可绑定并合并战绩
+ *   2. 服务端仲裁    → lib/verify.js  整局 PGN 重放校验、结果一致性、ELO 服务端重算、防重放
+ *   3. 正式存储      → lib/db.js      SQLite(WAL) 或 Turso；含索引、事务、定时备份（lib/backup.js）
+ *   4. 实时对战中转  → lib/rooms.js   SSE 下行 + POST 上行，每步过棋规引擎，替代纯 P2P 直连
+ *   另加限流（lib/ratelimit.js）、安全响应头、CORS 凭据、可选的本地 HTTPS。
  */
 
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
+const crypto = require('crypto');
+
+const { openDB } = require('./lib/db');
+const { Store, publicPlayer, publicUser, publicMatch, randomId } = require('./lib/store');
+const {
+  Auth, sessionCookie, clearSessionCookie, isSecureRequest, sha256, SESSION_TTL_MS
+} = require('./lib/auth');
+const { Verifier, clampInt } = require('./lib/verify');
+const { RoomHub } = require('./lib/rooms');
+const { BackupManager } = require('./lib/backup');
+const { createLimiters, clientIp } = require('./lib/ratelimit');
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
-const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
 const PUBLIC_DIR = process.env.PUBLIC_DIR || path.join(__dirname, 'public');
-const MAX_BODY = 4 * 1024 * 1024;
-const MAX_MATCHES_STORED = Number(process.env.MAX_MATCHES_STORED || 5000);
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const MAX_BODY = Number(process.env.MAX_BODY || 1.5 * 1024 * 1024);
+const ADMIN_TOKEN = String(process.env.ADMIN_TOKEN || '').trim();
+const ALLOWED_ORIGIN = process.env.CORS_ORIGIN || '';
+const ALLOW_REGISTRATION = String(process.env.ALLOW_REGISTRATION || '1') !== '0';
+const VERSION = '2.0.0';
 
-const ALLOWED_ORIGIN = process.env.CORS_ORIGIN || '*';
-const VALID_RESULTS = new Set(['win', 'loss', 'draw']);
-const VALID_MODES = new Set(['ai', 'friend-p2p', 'friend-local', 'local', 'puzzle']);
+const store = new Store(null);
+const auth = new Auth(store, { allowRegistration: ALLOW_REGISTRATION });
+const verifier = new Verifier(store);
+const rooms = new RoomHub();
+const limiter = createLimiters();
+let backup = null;
 
-// 轻量内存限流：仅限制 POST 写入，按 IP 每分钟计数（休闲局足够，重启清零）
-const POST_WINDOW_MS = 60 * 1000;
-const POST_MAX_PER_WINDOW = Number(process.env.POST_RATE_LIMIT || 40);
-const postHits = new Map();
-function isPostRateLimited(req) {
-  if (req.method !== 'POST') return false;
-  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  const ip = fwd || req.socket.remoteAddress || 'unknown';
-  const now = Date.now();
-  let hits = postHits.get(ip);
-  if (!hits) { hits = []; postHits.set(ip, hits); }
-  while (hits.length && now - hits[0] > POST_WINDOW_MS) hits.shift();
-  hits.push(now);
-  if (postHits.size > 5000) {
-    for (const [key, arr] of postHits) {
-      if (!arr.length || now - arr[arr.length - 1] > POST_WINDOW_MS) postHits.delete(key);
-    }
+/* ------------------------------ 小工具 ------------------------------ */
+
+function corsHeaders(req) {
+  const origin = req.headers.origin;
+  const headers = { Vary: 'Origin' };
+  if (!ALLOWED_ORIGIN) return headers;
+  if (ALLOWED_ORIGIN === '*') {
+    headers['Access-Control-Allow-Origin'] = origin || '*';
+    headers['Access-Control-Allow-Credentials'] = 'true';
+    return headers;
   }
-  return hits.length > POST_MAX_PER_WINDOW;
-}
-
-let db = { players: {}, matches: [] };
-let saveTimer = null;
-
-function clampInt(value, min, max, fallback) {
-  const n = Math.round(Number(value));
-  if (!Number.isFinite(n)) return fallback;
-  return Math.max(min, Math.min(max, n));
-}
-
-function cleanString(value, max = 64) {
-  return String(value ?? '').trim().slice(0, max);
-}
-
-function loadDB() {
-  try {
-    const raw = fs.readFileSync(DATA_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    db = {
-      players: parsed.players && typeof parsed.players === 'object' ? parsed.players : {},
-      matches: Array.isArray(parsed.matches) ? parsed.matches : []
-    };
-  } catch (err) {
-    if (err.code !== 'ENOENT') console.warn('读取 data.json 失败，将使用空数据库：', err.message);
-    db = { players: {}, matches: [] };
+  const list = ALLOWED_ORIGIN.split(',').map(s => s.trim()).filter(Boolean);
+  if (origin && list.includes(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+    headers['Access-Control-Allow-Credentials'] = 'true';
   }
+  return headers;
 }
 
-function saveDB() {
-  if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      const tmp = DATA_FILE + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify(db, null, 2), 'utf8');
-      fs.renameSync(tmp, DATA_FILE);
-    } catch (err) {
-      console.error('保存 data.json 失败：', err.message);
-    }
-  }, 120);
-}
-
-function publicPlayer(p) {
-  return {
-    playerId: p.playerId,
-    name: p.name,
-    rating: p.rating,
-    wins: p.wins,
-    draws: p.draws,
-    losses: p.losses,
-    games: p.wins + p.draws + p.losses,
-    best: p.best,
-    createdAt: p.createdAt,
-    updatedAt: p.updatedAt,
-    lastPlayedAt: p.lastPlayedAt || null
+function securityHeaders(req) {
+  const secure = isSecureRequest(req);
+  const csp = process.env.CSP_MODE === 'off' ? null : [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' data: blob: https:",
+    "font-src 'self' data: https:",
+    "connect-src 'self' blob: data: https: wss:",
+    "worker-src 'self' blob:",
+    "frame-src 'self' about: blob: data:",
+    "frame-ancestors 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'"
+  ].join('; ');
+  const headers = {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+    'Cross-Origin-Opener-Policy': 'same-origin'
   };
+  if (csp) headers['Content-Security-Policy'] = csp;
+  if (secure) headers['Strict-Transport-Security'] = 'max-age=15552000; includeSubDomains';
+  return headers;
 }
 
-function getOrCreatePlayer(playerId, name) {
-  const now = new Date().toISOString();
-  if (!db.players[playerId]) {
-    db.players[playerId] = {
-      playerId,
-      name,
-      rating: 800,
-      best: 800,
-      wins: 0,
-      draws: 0,
-      losses: 0,
-      createdAt: now,
-      updatedAt: now,
-      lastPlayedAt: null
-    };
-  }
-  const p = db.players[playerId];
-  if (name) p.name = name;
-  return p;
-}
-
-function expectedScore(rating, opponentRating) {
-  return 1 / (1 + Math.pow(10, (opponentRating - rating) / 400));
-}
-
-function kFactor(rating) {
-  if (rating < 1300) return 32;
-  if (rating < 1800) return 26;
-  return 20;
-}
-
-function computeElo({ player, result, opponentRating, ratingBefore, clientDelta }) {
-  const score = result === 'win' ? 1 : result === 'loss' ? 0 : 0.5;
-  const before = clampInt(ratingBefore, 400, 3200, player.rating);
-  const opp = clampInt(opponentRating, 100, 3500, before);
-  const expected = expectedScore(before, opp);
-  const delta = Math.round(kFactor(before) * (score - expected));
-  // 服务端按同一套 ELO 规则重算；若客户端没传赛前分，则退回其上报的赛后分。
-  const hasBefore = Number.isFinite(Number(ratingBefore));
-  const next = hasBefore
-    ? Math.max(400, before + delta)
-    : clampInt(player.rating + (Number.isFinite(Number(clientDelta)) ? Number(clientDelta) : 0), 400, 3200);
-  return { before, opponentRating: opp, expected, delta: hasBefore ? delta : Number(clientDelta) || 0, next };
-}
-
-function sendJson(res, status, payload) {
+function sendJson(req, res, status, payload, extraHeaders = {}) {
   const body = JSON.stringify(payload);
-  res.writeHead(status, {
+  const headers = {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
-    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Cache-Control': 'no-store'
-  });
-  res.end(body);
+    'Cache-Control': 'no-store',
+    'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Token',
+    ...securityHeaders(req),
+    ...corsHeaders(req),
+    ...extraHeaders
+  };
+  res.writeHead(status, headers);
+  res.end(req.method === 'HEAD' ? undefined : body);
 }
 
 function readJson(req) {
@@ -189,31 +133,51 @@ function readJson(req) {
   });
 }
 
-function leaderboard(limit = 100) {
-  return Object.values(db.players)
-    .map(publicPlayer)
-    .sort((a, b) => b.rating - a.rating || b.wins - a.wins || a.name.localeCompare(b.name, 'zh-CN'))
-    .slice(0, clampInt(limit, 1, 500, 100));
+function tooMany(res, req, retryAfterMs = 30000) {
+  return sendJson(req, res, 429, {
+    ok: false, error: '操作过于频繁，请稍后再试', retryAfter: Math.ceil(retryAfterMs / 1000)
+  }, { 'Retry-After': String(Math.max(1, Math.ceil(retryAfterMs / 1000))) });
 }
+
+function setCookie(req, res, value) {
+  const secure = isSecureRequest(req) || String(process.env.COOKIE_SECURE || '') === '1';
+  res.setHeader('Set-Cookie', value || sessionCookie('', { secure }));
+  return secure;
+}
+
+function requireAdmin(req) {
+  if (!ADMIN_TOKEN) return false;
+  const header = String(req.headers['x-admin-token'] || '').trim();
+  const query = '';
+  const supplied = header || query;
+  if (!supplied || supplied.length !== ADMIN_TOKEN.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(ADMIN_TOKEN));
+}
+
+/* ------------------------------ 静态资源 ------------------------------ */
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2'
+  '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.txt': 'text/plain; charset=utf-8'
 };
 
 const COMPRESSIBLE = new Set([
-  'text/html; charset=utf-8',
-  'text/javascript; charset=utf-8',
-  'text/css; charset=utf-8',
-  'application/json; charset=utf-8',
-  'image/svg+xml'
+  'text/html; charset=utf-8', 'text/javascript; charset=utf-8', 'text/css; charset=utf-8',
+  'application/json; charset=utf-8', 'image/svg+xml', 'text/plain; charset=utf-8'
 ]);
 
 function acceptsGzip(req) {
@@ -222,173 +186,483 @@ function acceptsGzip(req) {
 
 function serveStatic(req, res, pathname) {
   if (!fs.existsSync(PUBLIC_DIR)) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end('<h1>棋路 API 已启动</h1><p>把网页构建产物复制到 <code>public/index.html</code>，或由前端填写本 API 地址。</p>');
+    res.writeHead(200, { 'Content-Type': MIME['.html'], ...securityHeaders(req) });
+    res.end('<h1>棋路 API 已启动</h1><p>把网页构建产物复制到 <code>public/</code> 目录即可。</p>');
     return;
   }
   let relative = decodeURIComponent(pathname);
   if (relative === '/') relative = '/index.html';
   const filePath = path.normalize(path.join(PUBLIC_DIR, relative));
   if (!filePath.startsWith(PUBLIC_DIR)) {
-    res.writeHead(403); res.end('Forbidden'); return;
+    res.writeHead(403, securityHeaders(req));
+    res.end('Forbidden');
+    return;
   }
   fs.stat(filePath, (err, stat) => {
     if (err || !stat.isFile()) {
       const index = path.join(PUBLIC_DIR, 'index.html');
-      if (pathname.startsWith('/api/')) {
-        sendJson(res, 404, { ok: false, error: '接口不存在' });
-      } else if (fs.existsSync(index)) {
-        res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
+      if (fs.existsSync(index)) {
+        res.writeHead(200, {
+          'Content-Type': MIME['.html'],
+          'Cache-Control': 'no-cache',
+          ...securityHeaders(req)
+        });
         fs.createReadStream(index).pipe(res);
       } else {
-        res.writeHead(404); res.end('Not found');
+        res.writeHead(404, securityHeaders(req));
+        res.end('Not found');
       }
       return;
     }
-    const type = MIME[path.extname(filePath)] || 'application/octet-stream';
+    const ext = path.extname(filePath).toLowerCase();
+    const type = MIME[ext] || 'application/octet-stream';
+    const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, { ETag: etag, ...securityHeaders(req) });
+      res.end();
+      return;
+    }
+    const canGzip = acceptsGzip(req) && stat.size > 1024 && COMPRESSIBLE.has(type);
     const headers = {
       'Content-Type': type,
-      'Cache-Control': path.extname(filePath) === '.html' ? 'no-cache' : 'public, max-age=86400'
+      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400',
+      ETag: etag,
+      ...securityHeaders(req)
     };
-    const canGzip = acceptsGzip(req) && stat.size > 1024 && COMPRESSIBLE.has(type);
     if (canGzip) {
       headers['Content-Encoding'] = 'gzip';
-      headers['Vary'] = 'Accept-Encoding';
+      headers.Vary = 'Accept-Encoding';
     }
     res.writeHead(200, headers);
+    if (req.method === 'HEAD') { res.end(); return; }
     const stream = fs.createReadStream(filePath);
     if (canGzip) stream.pipe(zlib.createGzip({ level: 6 })).pipe(res);
     else stream.pipe(res);
   });
 }
 
-const server = http.createServer(async (req, res) => {
+/* -------------------------------- 路由 -------------------------------- */
+
+async function handle(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = url.pathname.replace(/\/+$/, '') || '/';
+  const method = req.method;
+  const ip = clientIp(req);
 
-  if (req.method === 'OPTIONS') {
+  if (method === 'OPTIONS') {
     res.writeHead(204, {
-      'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
-      'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type'
+      ...securityHeaders(req),
+      ...corsHeaders(req),
+      'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Token',
+      'Access-Control-Max-Age': '86400'
     });
     res.end();
     return;
   }
 
-  try {
-    if (pathname.startsWith('/api/') && isPostRateLimited(req)) {
-      sendJson(res, 429, { ok: false, error: '操作过于频繁，请稍后再试' });
-      return;
-    }
-
-    if (pathname === '/api/health' && req.method === 'GET') {
-      sendJson(res, 200, { ok: true, app: 'qilu-chess-api', version: '1.0.0', time: new Date().toISOString() });
-      return;
-    }
-
-    if (pathname === '/api/leaderboard' && req.method === 'GET') {
-      sendJson(res, 200, { ok: true, players: leaderboard(url.searchParams.get('limit')) });
-      return;
-    }
-
-    const playerMatch = pathname.match(/^\/api\/players\/([^/]+)$/);
-    if (playerMatch && req.method === 'GET') {
-      const id = cleanString(playerMatch[1], 80);
-      const p = db.players[id];
-      if (!p) return sendJson(res, 404, { ok: false, error: '玩家不存在' });
-      sendJson(res, 200, { ok: true, player: publicPlayer(p) });
-      return;
-    }
-
-    if (pathname === '/api/players' && req.method === 'POST') {
-      const body = await readJson(req);
-      const playerId = cleanString(body.playerId, 80);
-      if (!playerId) return sendJson(res, 400, { ok: false, error: '缺少 playerId' });
-      const name = cleanString(body.name, 24) || '匿名棋手';
-      const p = getOrCreatePlayer(playerId, name);
-      p.updatedAt = new Date().toISOString();
-      saveDB();
-      sendJson(res, 200, { ok: true, player: publicPlayer(p) });
-      return;
-    }
-
-    if (pathname === '/api/matches' && req.method === 'POST') {
-      const body = await readJson(req);
-      const playerId = cleanString(body.playerId, 80);
-      const name = cleanString(body.name, 24) || '匿名棋手';
-      const result = cleanString(body.result, 16);
-      if (!playerId) return sendJson(res, 400, { ok: false, error: '缺少 playerId' });
-      if (!VALID_RESULTS.has(result)) return sendJson(res, 400, { ok: false, error: 'result 必须是 win/loss/draw' });
-
-      const mode = VALID_MODES.has(body.mode) ? body.mode : 'ai';
-      const p = getOrCreatePlayer(playerId, name);
-      const elo = computeElo({
-        player: p,
-        result,
-        opponentRating: body.opponentRating,
-        ratingBefore: body.ratingBefore,
-        clientDelta: body.delta
-      });
-      const now = new Date().toISOString();
-
-      p.rating = elo.next;
-      p.best = Math.max(p.best, p.rating);
-      if (result === 'win') p.wins++;
-      else if (result === 'loss') p.losses++;
-      else p.draws++;
-      p.updatedAt = now;
-      p.lastPlayedAt = body.at && !Number.isNaN(Date.parse(body.at)) ? new Date(body.at).toISOString() : now;
-
-      const match = {
-        id: cleanString(body.id, 80) || `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
-        playerId,
-        name: p.name,
-        mode,
-        result,
-        delta: elo.delta,
-        ratingBefore: elo.before,
-        rating: p.rating,
-        opponentRating: elo.opponentRating,
-        expected: Number(elo.expected.toFixed(4)),
-        reason: cleanString(body.reason, 40) || null,
-        pgn: cleanString(body.pgn, 30000) || '',
-        at: p.lastPlayedAt,
-        serverAt: now
-      };
-      db.matches.unshift(match);
-      if (db.matches.length > MAX_MATCHES_STORED) db.matches.length = MAX_MATCHES_STORED;
-      saveDB();
-
-      sendJson(res, 200, { ok: true, delta: elo.delta, rating: p.rating, player: publicPlayer(p), matchId: match.id });
-      return;
-    }
-
-    if (pathname === '/api/matches' && req.method === 'GET') {
-      const playerId = cleanString(url.searchParams.get('playerId'), 80);
-      const limit = clampInt(url.searchParams.get('limit'), 1, 200, 50);
-      let rows = db.matches;
-      if (playerId) rows = rows.filter(m => m.playerId === playerId);
-      sendJson(res, 200, { ok: true, matches: rows.slice(0, limit) });
-      return;
-    }
-
-    if (pathname.startsWith('/api/')) {
-      sendJson(res, 404, { ok: false, error: '接口不存在' });
-      return;
-    }
-
-    if (req.method === 'GET') return serveStatic(req, res, pathname);
-    sendJson(res, 405, { ok: false, error: 'Method Not Allowed' });
-  } catch (err) {
-    console.error(err);
-    sendJson(res, err.statusCode || 500, { ok: false, error: err.message || '服务器错误' });
+  if (!pathname.startsWith('/api/')) {
+    if (method === 'GET' || method === 'HEAD') return serveStatic(req, res, pathname);
+    return sendJson(req, res, 405, { ok: false, error: 'Method Not Allowed' });
   }
-});
 
-loadDB();
-server.listen(PORT, HOST, () => {
-  console.log(`棋路 API 已启动：http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`);
-  console.log(`数据文件：${DATA_FILE}`);
-  console.log(`静态目录：${PUBLIC_DIR}`);
-});
+  // ---------- 探活与配置 ----------
+  if (pathname === '/api/health' && method === 'GET') {
+    const stats = await store.stats();
+    return sendJson(req, res, 200, {
+      ok: true,
+      app: 'qilu-chess-api',
+      version: VERSION,
+      driver: store.db.driver,
+      uptime: Math.round(process.uptime()),
+      time: new Date().toISOString(),
+      stats,
+      rooms: rooms.stats(),
+      backup: backup ? backup.lastSnapshot : null
+    });
+  }
+
+  if (pathname === '/api/config' && method === 'GET') {
+    return sendJson(req, res, 200, {
+      ok: true,
+      version: VERSION,
+      registration: ALLOW_REGISTRATION,
+      features: ['accounts', 'engine-arbitration', 'server-elo', 'relay-rooms', 'backups'],
+      limits: {
+        minMatchIntervalMs: Number(process.env.MIN_MATCH_INTERVAL_MS || 3000),
+        dailyRated: Number(process.env.DAILY_RATED_LIMIT || 80)
+      }
+    });
+  }
+
+  if (pathname === '/api/stats' && method === 'GET') {
+    const stats = await store.stats();
+    return sendJson(req, res, 200, { ok: true, ...stats, rooms: rooms.stats() });
+  }
+
+  if (pathname === '/api/leaderboard' && method === 'GET') {
+    const limit = clampInt(url.searchParams.get('limit'), 1, 500, 100);
+    const includeBots = url.searchParams.get('bots') !== '0';
+    const rows = await store.leaderboard(limit, includeBots);
+    return sendJson(req, res, 200, {
+      ok: true,
+      players: rows.map((p, i) => publicPlayer({ ...p, rank: i + 1 }))
+    });
+  }
+
+  // ---------- 账号 ----------
+  if (pathname === '/api/auth/register' && method === 'POST') {
+    if (!limiter.register.take(ip)) return tooMany(res, req, 600000);
+    const body = await readJson(req);
+    const result = await auth.register(body, { ip });
+    if (!result.ok) return sendJson(req, res, result.status || 400, { ok: false, error: result.error });
+    const session = await auth.createSession(result.user.user_id, { ip, ua: req.headers['user-agent'] });
+    setCookie(req, res, sessionCookie(session.token, {
+      secure: isSecureRequest(req) || String(process.env.COOKIE_SECURE || '') === '1'
+    }));
+    return sendJson(req, res, 201, {
+      ok: true,
+      user: publicUser(result.user),
+      player: publicPlayer(result.player),
+      merged: result.merged,
+      token: session.token,
+      expiresAt: session.expiresAt
+    });
+  }
+
+  if (pathname === '/api/auth/login' && method === 'POST') {
+    if (!limiter.auth.take(ip)) return tooMany(res, req, 600000);
+    const body = await readJson(req);
+    const result = await auth.login(body, { ip });
+    if (!result.ok) return sendJson(req, res, result.status || 401, { ok: false, error: result.error });
+    const session = await auth.createSession(result.user.user_id, { ip, ua: req.headers['user-agent'] });
+    setCookie(req, res, sessionCookie(session.token, {
+      secure: isSecureRequest(req) || String(process.env.COOKIE_SECURE || '') === '1'
+    }));
+    return sendJson(req, res, 200, {
+      ok: true,
+      user: publicUser(result.user),
+      player: publicPlayer(result.player),
+      token: session.token,
+      expiresAt: session.expiresAt
+    });
+  }
+
+  if (pathname === '/api/auth/logout' && method === 'POST') {
+    await auth.authenticate(req, { touch: false }).then(async identity => {
+      if (identity.sessionToken) await auth.logout(identity.sessionToken);
+    });
+    setCookie(req, res, clearSessionCookie({
+      secure: isSecureRequest(req) || String(process.env.COOKIE_SECURE || '') === '1'
+    }));
+    return sendJson(req, res, 200, { ok: true });
+  }
+
+  if (pathname === '/api/auth/me' && method === 'GET') {
+    const identity = await auth.authenticate(req, { touch: false });
+    if (identity.kind !== 'user') {
+      return sendJson(req, res, 200, {
+        ok: true, authenticated: false,
+        player: identity.player ? publicPlayer(identity.player) : null,
+        guest: identity.kind === 'guest'
+      });
+    }
+    const rank = await store.playerRank(identity.player.player_id);
+    return sendJson(req, res, 200, {
+      ok: true,
+      authenticated: true,
+      user: publicUser(identity.user),
+      player: publicPlayer({ ...identity.player, rank })
+    });
+  }
+
+  if (pathname === '/api/auth/password' && method === 'POST') {
+    const identity = await auth.authenticate(req);
+    if (identity.kind !== 'user') return sendJson(req, res, 401, { ok: false, error: '请先登录' });
+    if (!limiter.auth.take(`pw:${identity.user.user_id}`)) return tooMany(res, req, 600000);
+    const body = await readJson(req);
+    const result = await auth.changePassword(
+      identity.user.user_id, body.oldPassword, body.newPassword, identity.tokenHash
+    );
+    if (!result.ok) return sendJson(req, res, result.status || 400, { ok: false, error: result.error });
+    return sendJson(req, res, 200, { ok: true });
+  }
+
+  /** 把当前设备上的游客战绩并入已登录账号 */
+  if (pathname === '/api/auth/bind' && method === 'POST') {
+    const identity = await auth.authenticate(req);
+    if (identity.kind !== 'user') return sendJson(req, res, 401, { ok: false, error: '请先登录' });
+    const body = await readJson(req);
+    const guestId = String(body.guestPlayerId || '').trim();
+    if (!guestId) return sendJson(req, res, 400, { ok: false, error: '缺少 guestPlayerId' });
+    if (guestId === identity.player.player_id) {
+      return sendJson(req, res, 200, { ok: true, merged: false, player: publicPlayer(identity.player) });
+    }
+    const guest = await store.getPlayer(guestId);
+    if (!guest) return sendJson(req, res, 404, { ok: false, error: '游客战绩不存在' });
+    if (guest.user_id) return sendJson(req, res, 409, { ok: false, error: '该战绩已绑定其他账号' });
+    const merged = await store.mergePlayer(guestId, identity.player.player_id);
+    await store.audit({ kind: 'bind-guest', actor: identity.user.user_id, ip, detail: guestId });
+    return sendJson(req, res, 200, { ok: true, merged: true, player: publicPlayer(merged) });
+  }
+
+  // ---------- 玩家 ----------
+  if (pathname === '/api/players' && method === 'POST') {
+    if (!limiter.post.take(ip)) return tooMany(res, req);
+    const body = await readJson(req);
+    const identity = await auth.authenticate(req, { touch: false });
+
+    // 已登录：返回账号玩家，不再新建游客
+    if (identity.kind === 'user') {
+      return sendJson(req, res, 200, {
+        ok: true, player: publicPlayer(identity.player), claimed: true, secret: null
+      });
+    }
+
+    const name = auth.validateDisplayName(body.name, '匿名棋手');
+    const playerId = randomId('p', 9);
+    const player = await store.createPlayer({ playerId, name });
+    const secret = await auth.issueGuestSecret(playerId);
+    await store.audit({ kind: 'guest-create', actor: playerId, ip });
+    return sendJson(req, res, 201, {
+      ok: true, player: publicPlayer(player), claimed: false, secret,
+      hint: '请把 secret 保存在本地，后续上报对局需带 Authorization: Bearer <secret>'
+    });
+  }
+
+  const playerMatch = pathname.match(/^\/api\/players\/([^/]+)$/);
+  if (playerMatch && method === 'GET') {
+    const id = decodeURIComponent(playerMatch[1]).slice(0, 80);
+    const player = await store.getPlayer(id);
+    if (!player) return sendJson(req, res, 404, { ok: false, error: '玩家不存在' });
+    const rank = await store.playerRank(id);
+    return sendJson(req, res, 200, { ok: true, player: publicPlayer({ ...player, rank }) });
+  }
+
+  const playerMatches = pathname.match(/^\/api\/players\/([^/]+)\/matches$/);
+  if (playerMatches && method === 'GET') {
+    const id = decodeURIComponent(playerMatches[1]).slice(0, 80);
+    const limit = clampInt(url.searchParams.get('limit'), 1, 200, 50);
+    const rows = await store.listMatches({ playerId: id, limit });
+    return sendJson(req, res, 200, { ok: true, matches: rows.map(publicMatch) });
+  }
+
+  // ---------- 对局上报（服务端仲裁） ----------
+  if (pathname === '/api/matches' && method === 'POST') {
+    const identity = await auth.authenticate(req, { touch: false });
+    const key = identity.player ? identity.player.player_id : ip;
+    if (!limiter.match.take(key)) return tooMany(res, req);
+    if (!limiter.post.take(ip)) return tooMany(res, req);
+    const body = await readJson(req);
+    const result = await verifier.submit({ identity, body, ip });
+    if (!result.ok) {
+      return sendJson(req, res, result.status || 400, {
+        ok: false, error: result.error, verdict: result.verdict,
+        engineResult: result.engineResult, engineReason: result.engineReason
+      });
+    }
+    return sendJson(req, res, result.duplicate ? 200 : 201, {
+      ok: true,
+      duplicate: result.duplicate,
+      matchId: result.matchId,
+      delta: result.delta,
+      rating: result.rating,
+      player: publicPlayer(result.player),
+      verified: result.verified,
+      rated: result.rated,
+      verdict: result.verdict,
+      note: result.note,
+      plies: result.plies,
+      engineResult: result.engineResult,
+      engineReason: result.engineReason
+    });
+  }
+
+  if (pathname === '/api/matches' && method === 'GET') {
+    const playerId = String(url.searchParams.get('playerId') || '').slice(0, 80);
+    const limit = clampInt(url.searchParams.get('limit'), 1, 200, 50);
+    const rows = await store.listMatches({ playerId: playerId || undefined, limit });
+    return sendJson(req, res, 200, { ok: true, matches: rows.map(publicMatch) });
+  }
+
+  // ---------- 房间中转 ----------
+  if (pathname === '/api/rooms' && method === 'POST') {
+    if (!limiter.post.take(ip)) return tooMany(res, req);
+    const identity = await auth.authenticate(req, { touch: false });
+    const body = await readJson(req);
+    const created = rooms.create({
+      playerId: identity.player ? identity.player.player_id : null,
+      name: auth.validateDisplayName(body.name || (identity.player && identity.player.name), '房主'),
+      color: body.color
+    });
+    if (!created.ok) return sendJson(req, res, created.status, { ok: false, error: created.error });
+    return sendJson(req, res, 201, { ok: true, ...created });
+  }
+
+  const roomJoin = pathname.match(/^\/api\/rooms\/([A-Za-z0-9]+)\/join$/);
+  if (roomJoin && method === 'POST') {
+    if (!limiter.post.take(ip)) return tooMany(res, req);
+    const identity = await auth.authenticate(req, { touch: false });
+    const body = await readJson(req);
+    const joined = rooms.join(roomJoin[1], {
+      playerId: identity.player ? identity.player.player_id : null,
+      name: auth.validateDisplayName(body.name || (identity.player && identity.player.name), '对手')
+    });
+    if (!joined.ok) return sendJson(req, res, joined.status, { ok: false, error: joined.error });
+    return sendJson(req, res, 200, { ok: true, ...joined });
+  }
+
+  const roomStream = pathname.match(/^\/api\/rooms\/([A-Za-z0-9]+)\/stream$/);
+  if (roomStream && method === 'GET') {
+    if (!limiter.stream.take(ip)) return tooMany(res, req, 60000);
+    const token = String(url.searchParams.get('token') || '');
+    const result = rooms.subscribe(roomStream[1], token, res);
+    if (!result.ok) return sendJson(req, res, result.status, { ok: false, error: result.error });
+    return; // SSE 长连接，不结束响应
+  }
+
+  const roomMove = pathname.match(/^\/api\/rooms\/([A-Za-z0-9]+)\/move$/);
+  if (roomMove && method === 'POST') {
+    const body = await readJson(req);
+    const key = body.token ? `t:${String(body.token).slice(-12)}` : `ip:${ip}`;
+    const gate = limiter.room.take(key);
+    if (!gate.ok) return tooMany(res, req, gate.retryAfterMs);
+    const result = rooms.move(roomMove[1], String(body.token || ''), body.uci);
+    if (!result.ok) return sendJson(req, res, result.status, { ok: false, error: result.error });
+    return sendJson(req, res, 200, { ok: true, ...result });
+  }
+
+  const roomAction = pathname.match(/^\/api\/rooms\/([A-Za-z0-9]+)\/action$/);
+  if (roomAction && method === 'POST') {
+    const body = await readJson(req);
+    const key = body.token ? `t:${String(body.token).slice(-12)}` : `ip:${ip}`;
+    const gate = limiter.room.take(key, 2);
+    if (!gate.ok) return tooMany(res, req, gate.retryAfterMs);
+    const result = rooms.action(roomAction[1], String(body.token || ''), String(body.type || ''), body);
+    if (!result.ok) return sendJson(req, res, result.status, { ok: false, error: result.error });
+    return sendJson(req, res, 200, { ok: true, ...result });
+  }
+
+  const roomDelete = pathname.match(/^\/api\/rooms\/([A-Za-z0-9]+)$/);
+  if (roomDelete && method === 'DELETE') {
+    const body = await readJson(req);
+    const result = rooms.close(roomDelete[1], String(body.token || req.headers['x-room-token'] || ''));
+    if (!result.ok) return sendJson(req, res, result.status, { ok: false, error: result.error });
+    return sendJson(req, res, 200, { ok: true });
+  }
+
+  const roomGet = pathname.match(/^\/api\/rooms\/([A-Za-z0-9]+)$/);
+  if (roomGet && method === 'GET') {
+    const room = rooms.get(roomGet[1]);
+    if (!room) return sendJson(req, res, 404, { ok: false, error: '房间不存在' });
+    const token = String(url.searchParams.get('token') || '');
+    return sendJson(req, res, 200, { ok: true, room: rooms.publicState(room, rooms.colorOf(room, token)) });
+  }
+
+  // ---------- 管理 ----------
+  if (pathname.startsWith('/api/admin/')) {
+    if (!ADMIN_TOKEN) return sendJson(req, res, 403, { ok: false, error: '未配置 ADMIN_TOKEN，管理接口已关闭' });
+    if (!requireAdmin(req)) return sendJson(req, res, 401, { ok: false, error: '管理员令牌无效' });
+
+    if (pathname === '/api/admin/backups' && method === 'GET') {
+      return sendJson(req, res, 200, {
+        ok: true,
+        driver: store.db.driver,
+        last: backup.lastSnapshot,
+        files: backup.list()
+      });
+    }
+    if (pathname === '/api/admin/backup' && method === 'POST') {
+      const snap = await backup.snapshot('manual');
+      return sendJson(req, res, 201, { ok: true, snapshot: snap });
+    }
+    if (pathname === '/api/admin/export' && method === 'GET') {
+      const data = await backup.exportJson();
+      return sendJson(req, res, 200, { ok: true, data });
+    }
+    const download = pathname.match(/^\/api\/admin\/backup\/([^/]+)$/);
+    if (download && method === 'GET') {
+      const file = backup.resolve(decodeURIComponent(download[1]));
+      if (!file) return sendJson(req, res, 404, { ok: false, error: '备份不存在' });
+      res.writeHead(200, {
+        'Content-Type': 'application/octet-stream',
+        'Content-Disposition': `attachment; filename="${path.basename(file)}"`,
+        'Cache-Control': 'no-store',
+        ...securityHeaders(req)
+      });
+      fs.createReadStream(file).pipe(res);
+      return;
+    }
+    return sendJson(req, res, 404, { ok: false, error: '管理接口不存在' });
+  }
+
+  return sendJson(req, res, 404, { ok: false, error: '接口不存在' });
+}
+
+/* -------------------------------- 启动 -------------------------------- */
+
+function createServer() {
+  const handler = async (req, res) => {
+    try {
+      await handle(req, res);
+    } catch (err) {
+      const status = err.statusCode || 500;
+      if (status >= 500) console.error('[api]', err);
+      if (!res.headersSent) {
+        sendJson(req, res, status, { ok: false, error: status >= 500 ? '服务器错误' : err.message });
+      } else {
+        try { res.end(); } catch { /* ignore */ }
+      }
+    }
+  };
+
+  const keyPath = process.env.TLS_KEY;
+  const certPath = process.env.TLS_CERT;
+  if (keyPath && certPath && fs.existsSync(keyPath) && fs.existsSync(certPath)) {
+    return {
+      server: https.createServer({ key: fs.readFileSync(keyPath), cert: fs.readFileSync(certPath) }, handler),
+      protocol: 'https'
+    };
+  }
+  return { server: http.createServer(handler), protocol: 'http' };
+}
+
+async function main() {
+  const db = await openDB({ dataDir: DATA_DIR });
+  store.db = db;
+  backup = new BackupManager(store, { dir: path.join(DATA_DIR, 'backups') });
+
+  const { server, protocol } = createServer();
+  server.listen(PORT, HOST, () => {
+    console.log(`[api] 棋路服务已启动 ${protocol}://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`);
+    console.log(`[api] 存储驱动：${db.driver}${db.driver === 'sqlite' ? ` (${db.file})` : ''}`);
+    console.log(`[api] 静态目录：${PUBLIC_DIR}`);
+    console.log(`[api] 注册：${ALLOW_REGISTRATION ? '开启' : '关闭'}；管理接口：${ADMIN_TOKEN ? '开启' : '关闭'}`);
+  });
+  backup.start();
+
+  // 每小时清理过期会话
+  setInterval(() => { store.purgeExpiredSessions().catch(() => {}); }, 3600 * 1000).unref();
+
+  const shutdown = async (signal) => {
+    console.log(`[api] 收到 ${signal}，正在优雅退出…`);
+    try {
+      if (backup.enabled) await backup.snapshot('shutdown');
+    } catch (err) {
+      console.error('[api] 退出前备份失败：', err.message);
+    }
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 8000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+}
+
+if (require.main === module) {
+  main().catch(err => {
+    console.error('[api] 启动失败：', err);
+    process.exit(1);
+  });
+}
+
+module.exports = { createServer, handle, store, auth, verifier, rooms, limiter, main };
