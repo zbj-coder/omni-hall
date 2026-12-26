@@ -56,7 +56,7 @@
   }
 
   var style = h('style', { html:
-    '#qilu-account-fab{position:fixed;left:18px;bottom:18px;z-index:998;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}' +
+    '#qilu-account-fab{position:fixed;left:18px;bottom:18px;z-index:1400;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}' +
     '#qilu-account-fab .qf-btn{border:1px solid rgba(228,220,203,.95);background:rgba(255,253,248,.94);color:#24211b;' +
     'box-shadow:0 14px 34px rgba(65,52,32,.18);border-radius:999px;padding:10px 15px;font:inherit;font-weight:900;font-size:13px;cursor:pointer;' +
     'display:inline-flex;align-items:center;gap:8px;backdrop-filter:blur(10px);max-width:min(320px,calc(100vw - 36px))}' +
@@ -99,34 +99,58 @@
   document.addEventListener('click', closeOnOutside, true);
 
   function renderGuest() {
+    const game = currentGame();
+    const copy = game.key === 'apex'
+      ? '登录后同步赛车经验、金币、车辆解锁和最佳成绩。'
+      : game.key === 'lab'
+        ? '登录后同步实验积分、关注解锁状态和实验进度。'
+        : '账号、ELO、棋谱、对局记录和游戏存档保存在服务器。';
     root.classList.remove('is-user');
     label.textContent = '登录 / 注册';
     pop.innerHTML = '';
-    pop.appendChild(h('p', { class: 'qf-title' }, ['同步你的棋路数据']));
-    pop.appendChild(h('p', { class: 'qf-sub' }, ['账号、ELO、棋谱和好友对局记录保存在服务器。']));
+    pop.appendChild(h('p', { class: 'qf-title' }, ['登录万象互动馆']));
+    pop.appendChild(h('p', { class: 'qf-sub' }, [copy]));
     pop.appendChild(h('a', { class: 'qf-primary', href: loginUrl() }, ['登录或注册']));
     pop.appendChild(h('a', { class: 'qf-secondary', href: '/login?mode=register&next=' + encodeURIComponent(nextPath()) }, ['创建新账号']));
+  }
+
+  function currentGame() {
+    var path = location.pathname;
+    if (/xiangqi/.test(path)) return { key: 'xiangqi', label: '中国象棋 ELO', home: '/xiangqi.html', homeLabel: '返回中国象棋' };
+    if (/chess|qilu-chess/.test(path)) return { key: 'chess', label: '国际象棋 ELO', home: '/chess.html', homeLabel: '返回国际象棋' };
+    if (/apex-dusk/.test(path)) return { key: 'apex', label: '极速黄昏', home: '/apps/apex-dusk.html', homeLabel: '返回赛事中心' };
+    if (/lab\.html/.test(path)) return { key: 'lab', label: '理化沙盒', home: '/lab.html', homeLabel: '返回沙盒' };
+    return { key: 'hall', label: '万象互动馆', home: '/', homeLabel: '返回主页' };
   }
 
   function renderUser(data) {
     var u = data.user || {};
     var p = data.player || {};
-    var isXiangqi = /xiangqi/.test(location.pathname);
+    var game = currentGame();
     var xq = data.ratings && data.ratings.xiangqi;
-    var activeRating = isXiangqi && xq ? xq.rating : p.rating;
+    var activeRating = game.key === 'xiangqi' && xq ? xq.rating : (game.key === 'chess' ? p.rating : null);
     var name = u.displayName || u.username || '已登录';
     root.classList.add('is-user');
     label.textContent = name + (activeRating != null ? ' · ' + activeRating : '');
     pop.innerHTML = '';
     pop.appendChild(h('p', { class: 'qf-title' }, [name]));
     pop.appendChild(h('p', { class: 'qf-sub' }, ['@' + (u.username || '')]));
-    var rating = h('div', { class: 'qf-rating' }, [
-      h('span', {}, [isXiangqi ? ['中国象棋 ELO'] : ['国际象棋 ELO']]),
-      h('b', {}, [activeRating == null ? '—' : String(activeRating)])
-    ]);
-    pop.appendChild(rating);
+    if (activeRating != null) {
+      pop.appendChild(h('div', { class: 'qf-rating' }, [
+        h('span', {}, [game.label]),
+        h('b', {}, [String(activeRating)])
+      ]));
+    } else {
+      pop.appendChild(h('div', { class: 'qf-rating' }, [
+        h('span', {}, [game.label + '账号']),
+        h('b', {}, ['已同步'])
+      ]));
+    }
     pop.appendChild(h('a', { class: 'qf-primary', href: '/login?next=' + encodeURIComponent(nextPath()) }, ['账号中心']));
-    pop.appendChild(h('a', { class: 'qf-secondary', href: isXiangqi ? '/xiangqi.html' : '/chess.html' }, ['返回棋盘']));
+    pop.appendChild(h('a', { class: 'qf-secondary', href: game.home }, [game.homeLabel]));
+    if (game.key !== 'hall') {
+      pop.appendChild(h('a', { class: 'qf-secondary', href: '/' }, ['返回万象馆主页']));
+    }
     var logout = h('button', { class: 'qf-secondary', type: 'button' }, ['退出登录']);
     logout.addEventListener('click', async function () {
       logout.disabled = true;

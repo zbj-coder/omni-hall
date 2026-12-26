@@ -23748,8 +23748,31 @@
     { name: "\u94F6\u7FFC R8", en: "SILVER WING R8", desc: "\u9AD8\u8F6C\u901F\u81EA\u7136\u5438\u6C14\u98CE\u683C\uFF0C\u8F66\u8EAB\u7A33\u5B9A\u3001\u6781\u901F\u50A8\u5907\u5145\u8DB3\uFF0C\u64C5\u957F\u9AD8\u901F\u5F2F\u4E0E\u957F\u76F4\u9053\u3002", color: 13226719, css: "#9fc7ff", accent2: "#39e6ff", max: 246, accel: 82, handling: 88, drift: 76, nitro: 80, wing: 0.72, ev: false },
     { name: "\u7130\u795E P1", en: "EMBER P1", desc: "\u6FC0\u8FDB\u7684\u6DF7\u52A8 hypercar \u8BBE\u5B9A\uFF0C\u52A0\u901F\u731B\u70C8\u3001\u6C2E\u6C14\u7206\u53D1\u5F3A\uFF0C\u9700\u8981\u66F4\u7EC6\u817B\u7684\u65B9\u5411\u63A7\u5236\u3002", color: 16738842, css: "#ff7a2f", accent2: "#ffe45e", max: 249, accel: 96, handling: 82, drift: 86, nitro: 94, wing: 1.28, ev: false },
     { name: "\u96F7\u96BC 911", en: "THUNDER FALCON", desc: "\u540E\u7F6E\u5F15\u64CE\u5E03\u5C40\u5E26\u6765\u72EC\u7279\u7529\u5C3E\u60EF\u6027\uFF0C\u624B\u5239\u6F02\u79FB\u89D2\u5EA6\u5927\uFF0C\u662F\u8FDE\u7EED\u5F2F\u9053\u7684\u5F97\u5206\u673A\u5668\u3002", color: 16041008, css: "#ffd84d", accent2: "#ff8a3d", max: 242, accel: 84, handling: 78, drift: 96, nitro: 82, wing: 0.9, ev: false },
-    { name: "\u82CD\u7A79 E-R", en: "AZURE ELECTRIC", desc: "\u7EAF\u7535\u56DB\u9A71\u8D85\u8DD1\uFF0C\u626D\u77E9\u77AC\u95F4\u91CA\u653E\uFF0C\u8F66\u8EAB\u91CD\u5FC3\u4F4E\u3001\u5FAA\u8FF9\u6027\u5F3A\uFF0C\u6C2E\u6C14\u69FD\u56DE\u590D\u66F4\u5FEB\u3002", color: 2152168, css: "#39e6ff", accent2: "#8b5cff", max: 244, accel: 92, handling: 93, drift: 84, nitro: 90, wing: 0.82, ev: true }
+    { name: "\u82CD\u7A79 E-R", en: "AZURE ELECTRIC", desc: "\u7EAF\u7535\u56DB\u9A71\u8D85\u8DD1\uFF0C\u626D\u77E9\u77AC\u95F4\u91CA\u653E\uFF0C\u8F66\u8EAB\u91CD\u5FC3\u4F4E\u3001\u5FAA\u8FF9\u6027\u5F3A\uFF0C\u6C2E\u6C14\u69FD\u56DE\u590D\u66F4\u5FEB\u3002", color: 2152168, css: "#39e6ff", accent2: "#8b5cff", max: 244, accel: 92, handling: 93, drift: 84, nitro: 90, wing: 0.82, ev: true, unlockXP: 860, price: 4200, rarity: "稀有" },
+    { name: "碧影飘移 GT", en: "JADE DRIFT GT", desc: "加长轴距与漂移取向调校，连续弯道中反打更稳定，适合五阶山道。", color: 5025616, css: "#35e0a1", accent2: "#d8ff6b", max: 239, accel: 85, handling: 86, drift: 98, nitro: 84, wing: 1.05, ev: false, unlockXP: 260, price: 1400, rarity: "稀有" },
+    { name: "极夜 V12", en: "MIDNIGHT V12", desc: "长直道极速机器，高速尾翼提供稳定下压力，但急弯需要更早刹车。", color: 1703935, css: "#8b7bff", accent2: "#39e6ff", max: 248, accel: 91, handling: 80, drift: 74, nitro: 88, wing: 1.34, ev: false, unlockXP: 620, price: 3200, rarity: "史诗" },
+    { name: "赤焰电动 R", en: "MAGMA EV-R", desc: "双电机扭矩矢量分配，出弯加速凌厉，氮气回复速度进一步提高。", color: 15158332, css: "#ff3b3b", accent2: "#ffd166", max: 246, accel: 97, handling: 92, drift: 88, nitro: 96, wing: 1.12, ev: true, unlockXP: 1150, price: 5600, rarity: "史诗" },
+    { name: "霜刃方程式", en: "FROST FORMULA", desc: "开放式车轮与极致抓地，弯道极限极高；容错低，适合高手计时赛。", color: 12582911, css: "#b8f7ff", accent2: "#5aa9ff", max: 247, accel: 94, handling: 99, drift: 82, nitro: 90, wing: 1.55, ev: false, unlockXP: 1800, price: 8800, rarity: "传说" },
+    { name: "黄昏诸神", en: "DUSK APEX ZERO", desc: "赛事中心终极车辆：极速、加速、操控与氮气全部接近极限，只有高等级车手能够驾驭。", color: 16753920, css: "#ffc36b", accent2: "#ff4d5e", max: 249, accel: 99, handling: 98, drift: 97, nitro: 99, wing: 1.62, ev: true, unlockXP: 2800, price: 14000, rarity: "神话" }
   ];
+  CARS.forEach((car, i) => {
+    if (car.unlockXP === undefined) car.unlockXP = [0, 120, 320, 560, 860][i] || 0;
+    if (car.price === undefined) car.price = [0, 600, 1600, 2800, 4200][i] || 0;
+    if (!car.rarity) car.rarity = i === 0 ? "初始" : i < 3 ? "精英" : "稀有";
+  });
+  var RACE_TRACKS = [
+    { id: "dusk-ring", name: "黄昏外环", en: "DUSK RING", theme: 0, length: 1180, radius: 178, turns: 3, complexity: 0.10, phase: 0.2, desc: "高速右弯与缓 S 弯，适合第一次计时。" },
+    { id: "harbor-bridge", name: "海港大桥", en: "HARBOR LINK", theme: 1, length: 1320, radius: 190, turns: 4, complexity: 0.14, phase: 1.1, desc: "海面长直道接桥头重刹，超车点集中。" },
+    { id: "neon-center", name: "霓虹中心", en: "NEON DOWNTOWN", theme: 0, length: 1260, radius: 158, turns: 6, complexity: 0.18, phase: 2.0, desc: "连续直角风格弯心，考验走线与漂移。" },
+    { id: "gold-coast", name: "金色海岸", en: "GOLD COAST", theme: 1, length: 1450, radius: 205, turns: 5, complexity: 0.16, phase: 0.7, desc: "海景高速弯和左右换向节奏。" },
+    { id: "canyon-pass", name: "峡谷隘口", en: "CANYON PASS", theme: 2, length: 1540, radius: 172, turns: 8, complexity: 0.22, phase: 2.8, desc: "狭窄山道、连续发卡弯与落差。" },
+    { id: "storm-tunnel", name: "暴雨隧道", en: "STORM TUNNEL", theme: 3, length: 1380, radius: 150, turns: 7, complexity: 0.24, phase: 1.7, desc: "低能见度与密集弯墙，碰撞代价更高。" },
+    { id: "sakura-hill", name: "樱语山坡", en: "SAKURA HILL", theme: 2, length: 1620, radius: 188, turns: 9, complexity: 0.23, phase: 4.0, desc: "起伏山坡与复合 S 弯，节奏变化丰富。" },
+    { id: "aurora-ice", name: "极光冰原", en: "AURORA ICE", theme: 3, length: 1500, radius: 198, turns: 8, complexity: 0.20, phase: 5.1, desc: "大半径高速弯接紧急收油，方向感要求高。" },
+    { id: "serpent-ridge", name: "蛇形山脊", en: "SERPENT RIDGE", theme: 2, length: 1760, radius: 160, turns: 12, complexity: 0.28, phase: 3.4, desc: "十二段以上连续换向，五阶难度下极为凶险。" },
+    { id: "apex-crown", name: "诸神皇冠", en: "APEX CROWN", theme: 0, length: 1880, radius: 182, turns: 13, complexity: 0.30, phase: 0.9, desc: "最终赛道：长直道、发卡弯、高速 S 弯和隧道节奏全覆盖。" }
+  ];
+  var raceRuntime = null;
   var CHUNK = 240;
   var ROAD_HALF = 7.7;
   var DRIVE_LIMIT = 6.55;
@@ -24082,6 +24105,12 @@
   var PATH_STEP = 4;
   var path = [{ s: 0, x: 0, z: 0, h: 0 }];
   function curvatureAt(s) {
+    if (raceRuntime && raceRuntime.track) {
+      const p = raceCurveParams();
+      return p.a1 * Math.sin(s * p.f1 + p.phase)
+        + p.a2 * Math.sin(s * p.f2 + p.phase * 1.7)
+        + p.a3 * Math.sin(s * p.f3 + 0.6);
+    }
     return 145e-5 * Math.sin(s * 105e-5) + 72e-5 * Math.sin(s * 265e-5 + 1.7) + 28e-5 * Math.sin(s * 51e-4);
   }
   function ensurePath(targetS) {
@@ -24091,6 +24120,46 @@
       p = { s: p.s + PATH_STEP, x: p.x + Math.sin(h) * PATH_STEP, z: p.z - Math.cos(h) * PATH_STEP, h };
       path.push(p);
     }
+  }
+  function raceCurveParams() {
+    const track = raceRuntime.track;
+    const difficulty = clamp2(Number(raceRuntime.difficulty) || 1, 1, 5);
+    const pressure = 1 + (difficulty - 1) * 0.24;
+    return {
+      length: track.length,
+      turns: Math.max(3, Math.round(track.turns + (difficulty - 1) * 1.35)),
+      phase: track.phase || 0,
+      f1: (0.00072 + track.complexity * 0.0021) * pressure,
+      f2: (0.00175 + track.turns * 0.00011) * pressure,
+      f3: (0.0031 + track.complexity * 0.0042) * pressure,
+      a1: 0.00092 + track.complexity * 0.00115,
+      a2: 0.00042 + track.turns * 0.000045,
+      a3: 0.00016 + (difficulty - 1) * 0.000055
+    };
+  }
+  function closedRacePathAt(rawS) {
+    const p = raceCurveParams();
+    const s = ((rawS % p.length) + p.length) % p.length;
+    const u = s / p.length * Math.PI * 2;
+    const k = p.turns;
+    const k2 = p.turns * 2 + 1;
+    const a1 = p.amplitude;
+    const a2 = p.amplitude * 0.42;
+    const r = p.radius * (1 + a1 * Math.sin(k * u + p.phase) + a2 * Math.sin(k2 * u + p.phase * 0.63));
+    const dr = p.radius * (
+      a1 * k * Math.cos(k * u + p.phase) +
+      a2 * k2 * Math.cos(k2 * u + p.phase * 0.63)
+    );
+    const cu = Math.cos(u), su = Math.sin(u);
+    const x = r * cu;
+    const z = r * su;
+    const dxdu = dr * cu - r * su;
+    const dzdu = dr * su + r * cu;
+    const scale = Math.PI * 2 / p.length;
+    const tx = dxdu * scale;
+    const tz = dzdu * scale;
+    const h = Math.atan2(tx, -tz);
+    return { x, z, h, tx, tz, rx: Math.cos(h), rz: Math.sin(h), closed: true, length: p.length };
   }
   function pathAt(s) {
     s = Math.max(0, s);
@@ -24117,6 +24186,7 @@
     return p;
   }
   function themeAt(s) {
+    if (raceRuntime && raceRuntime.track) return raceRuntime.track.theme;
     return Math.floor(Math.max(0, s) / 900) % 4;
   }
   function buildStripGeometry(s0, s1, offset, width, y, step = 6) {
@@ -24558,11 +24628,12 @@
     showGroup.add(showCar);
     showEntry = 0;
   }
-  function startGame() {
+  function startGame(carIndex) {
+    if (Number.isInteger(carIndex)) selectedIndex = clamp2(carIndex, 0, CARS.length - 1);
     clearGameWorld();
     worldGroup.visible = true;
     showGroup.visible = false;
-    ensurePath(4e3);
+    if (!raceRuntime) ensurePath(4e3);
     const cfg = CARS[selectedIndex];
     const car = createCar(selectedIndex);
     scene.add(car);
@@ -24599,7 +24670,10 @@
       nextNitro: 150,
       nextBoost: 360,
       nextRamp: 260,
-      spawnTraffic: 1.2
+      spawnTraffic: 1.2,
+      collisions: 0,
+      racePosition: 1,
+      raceLap: 1
     };
     placeOnRoad(car, game.s, 0, 0);
     car.rotation.set(0, -pathAt(game.s).h, 0);
@@ -24610,7 +24684,98 @@
     document.body.classList.remove("nitro", "boost");
     showScreen(null);
     state = "playing";
+    initRaceSession();
     showToast("W \u52A0\u901F \xB7 Shift \u6F02\u79FB \xB7 Space \u6C2E\u6C14", 2600);
+  }
+  function initRaceSession() {
+    if (!raceRuntime || !raceRuntime.track) return;
+    const rr = raceRuntime;
+    rr.startS = game.s;
+    rr.elapsed = 0;
+    rr.lap = 1;
+    rr.progress = 0;
+    rr.finished = false;
+    rr.result = null;
+    rr.ai = [];
+    game.collisions = 0;
+    game.raceLap = 1;
+    game.racePosition = rr.mode === "race" ? rr.rivals + 1 : 1;
+    game.traffic.length = 0;
+    if (rr.mode !== "race") return;
+    const colors = [4942730, 8008512, 14209732, 3359061, 7041664, 10181046];
+    for (let i = 0; i < rr.rivals; i++) {
+      const mesh = createTrafficCar();
+      mesh.traverse((o) => {
+        if (o.isMesh && o.material && o.material.color && o.material !== MAT.glass) {
+          o.material = o.material.clone();
+          o.material.color.setHex(colors[i % colors.length]);
+        }
+      });
+      scene.add(mesh);
+      const rival = {
+        mesh,
+        rival: true,
+        s: game.s + 34 + i * 9,
+        x: LANES[i % LANES.length],
+        baseSpeed: 39 + rr.difficulty * 2.7 + (i % 3) * 1.1,
+        speed: 42,
+        skill: 0.9 + ((i * 17) % 10) * 0.018
+      };
+      game.traffic.push(rival);
+      rr.ai.push(rival);
+    }
+  }
+  function finishRaceSession() {
+    const rr = raceRuntime;
+    if (!rr || rr.finished) return;
+    rr.finished = true;
+    const totalLength = rr.track.length * rr.laps;
+    const aiProgress = rr.ai.map(a => Math.max(0, a.s - rr.startS));
+    const playerProgress = Math.min(totalLength, Math.max(0, game.s - rr.startS));
+    let position = 1;
+    if (rr.mode === "race") {
+      position = 1 + aiProgress.filter(p => p > playerProgress + 2).length;
+    }
+    game.racePosition = position;
+    rr.result = {
+      mode: rr.mode,
+      trackId: rr.track.id,
+      trackName: rr.track.name,
+      difficulty: rr.difficulty,
+      laps: rr.laps,
+      time: rr.elapsed,
+      collisions: game.collisions || 0,
+      position,
+      rivals: rr.rivals,
+      progress: playerProgress,
+      totalLength
+    };
+    if (typeof window.__apexRaceFinish === "function") window.__apexRaceFinish(rr.result);
+  }
+  function updateRaceSession(dt) {
+    const rr = raceRuntime;
+    if (!rr || !rr.track || !game) return;
+    if (!rr.finished) {
+      rr.elapsed += dt;
+      rr.progress = Math.max(0, game.s - rr.startS);
+      rr.lap = Math.min(rr.laps, Math.floor(rr.progress / rr.track.length) + 1);
+      game.raceLap = rr.lap;
+      if (rr.mode === "race") {
+        let ahead = 0;
+        for (const a of rr.ai) {
+          const lookAhead = game.s + game.speed * 0.18;
+          const rubber = clamp2((lookAhead - a.s) / 180, -1, 1);
+          const diffBoost = (rr.difficulty - 3) * 0.55;
+          a.speed = clamp2(a.baseSpeed * a.skill + diffBoost + rubber * 3.4, 30, game.maxSpeed * 0.96);
+          if (a.s > game.s + rr.track.length * rr.laps) a.s = game.s + rr.track.length * rr.laps;
+          if (a.s > game.s) ahead++;
+        }
+        game.racePosition = ahead + 1;
+      }
+      if (rr.progress >= rr.track.length * rr.laps) finishRaceSession();
+    } else {
+      game.speed = Math.max(0, game.speed - 18 * dt);
+    }
   }
   function clearGameWorld() {
     if (game) {
@@ -24631,6 +24796,7 @@
     document.body.classList.remove("nitro", "boost");
   }
   function exitToMenu() {
+    raceRuntime = null;
     clearGameWorld();
     worldGroup.visible = false;
     showGroup.visible = true;
@@ -24665,6 +24831,7 @@
     updateParticles(dt);
     updateCamera(dt);
     updateHUD();
+    updateRaceSession(dt);
   }
   function updatePlayer(dt) {
     const g2 = game, cfg = CARS[selectedIndex], ud = g2.car.userData;
@@ -24764,6 +24931,8 @@
   }
   function crashImpact(power) {
     const g2 = game;
+    if (!g2) return;
+    g2.collisions = (g2.collisions || 0) + 1;
     g2.shake = Math.min(1.2, g2.shake + power * 0.55);
     spawnBurst(g2.car.position.clone().add(new Vector3(0, 0.5, 0)), 16761707, 18);
   }
@@ -24868,6 +25037,17 @@
   }
   function updateSpawns(dt) {
     const g2 = game;
+    if (raceRuntime) {
+      while (g2.nextNitro < g2.s + 720) {
+        spawnPickup("nitro", g2.nextNitro, LANES[Math.random() * 3 | 0]);
+        g2.nextNitro += 260 + Math.random() * 220;
+      }
+      while (g2.nextBoost < g2.s + 760) {
+        spawnPickup("boost", g2.nextBoost, LANES[Math.random() * 3 | 0]);
+        g2.nextBoost += 520 + Math.random() * 360;
+      }
+      return;
+    }
     g2.spawnTraffic -= dt;
     if (g2.spawnTraffic <= 0) {
       g2.spawnTraffic = 2.2 + Math.random() * 2.4;
@@ -24935,7 +25115,7 @@
         crashImpact(1);
         showToast("\u78B0\u649E\uFF01\u901F\u5EA6\u5927\u5E45\u635F\u5931", 1200);
       }
-      if (t.s < g2.s - 90) {
+      if (!t.rival && t.s < g2.s - 90) {
         scene.remove(t.mesh);
         g2.traffic.splice(i, 1);
       }
@@ -25267,6 +25447,38 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
     composer.setSize(window.innerWidth, window.innerHeight);
   }
+  window.ApexBridge = {
+    cars: CARS,
+    tracks: RACE_TRACKS,
+    start(carIndex, config) {
+      if (config && config.track) {
+        raceRuntime = {
+          track: config.track,
+          mode: config.mode === "time" ? "time" : "race",
+          difficulty: clamp2(Number(config.difficulty) || 1, 1, 5),
+          laps: clamp2(Number(config.laps) || 1, 1, 99),
+          rivals: config.mode === "time" ? 0 : clamp2(Number(config.rivals) || 5, 1, 5)
+        };
+      }
+      startGame(carIndex);
+    },
+    restart() { startGame(); },
+    exit() { exitToMenu(); },
+    selectCar(i) { selectedIndex = clamp2(i, 0, CARS.length - 1); updateSelectUI(); rebuildShowCar(); },
+    getState() {
+      if (!game) return null;
+      return {
+        speed: game.speed,
+        time: raceRuntime ? raceRuntime.elapsed : game.time,
+        collisions: game.collisions || 0,
+        lap: game.raceLap || 1,
+        laps: raceRuntime ? raceRuntime.laps : 1,
+        position: game.racePosition || 1,
+        mode: raceRuntime ? raceRuntime.mode : "free",
+        finished: raceRuntime ? raceRuntime.finished : false
+      };
+    }
+  };
 })();
 
 </script>

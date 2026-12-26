@@ -40,7 +40,7 @@ const MAX_BODY = Number(process.env.MAX_BODY || 1.5 * 1024 * 1024);
 const ADMIN_TOKEN = String(process.env.ADMIN_TOKEN || '').trim();
 const ALLOWED_ORIGIN = process.env.CORS_ORIGIN || '';
 const ALLOW_REGISTRATION = String(process.env.ALLOW_REGISTRATION || '1') !== '0';
-const VERSION = '2.1.1';
+const VERSION = '2.2.0';
 
 const store = new Store(null);
 const auth = new Auth(store, { allowRegistration: ALLOW_REGISTRATION });
@@ -190,12 +190,25 @@ function acceptsGzip(req) {
 }
 
 const ACCOUNT_WIDGET_TAG = '<script src="/account-widget.js" defer></script>';
+const CLOUD_SAVE_TAG = '<script src="/cloud-save.js" defer></script>';
 const HOME_AUTH_TAG = '<script src="/home-auth.js" defer></script>';
 
 function injectionTagsFor(filePath) {
   const tags = [];
-  if (/(?:^|[\\/])index\.html$/i.test(filePath)) tags.push(HOME_AUTH_TAG);
-  if (/(?:^|[\\/])(?:chess|qilu-chess|xiangqi)\.html$/i.test(filePath)) tags.push(ACCOUNT_WIDGET_TAG);
+  const isHtml = /\.html?$/i.test(filePath);
+  if (!isHtml) return tags;
+  if (/(?:^|[\\/])index\.html$/i.test(filePath)) {
+    tags.push(HOME_AUTH_TAG);
+    return tags;
+  }
+  if (/(?:^|[\\/])login\.html?$/i.test(filePath)) return tags;
+  tags.push(ACCOUNT_WIDGET_TAG, CLOUD_SAVE_TAG);
+  if (/(?:^|[\\/])apps[\\/]apex-dusk\.html$/i.test(filePath)) {
+    tags.push('<link rel="stylesheet" href="/apex-race.css">', '<script src="/apex-race.js" defer></script>');
+  }
+  if (/(?:^|[\\/])lab\.html$/i.test(filePath)) {
+    tags.push('<link rel="stylesheet" href="/lab.css">', '<script src="/lab.js" defer></script>');
+  }
   return tags;
 }
 
@@ -486,6 +499,29 @@ async function handle(req, res) {
     const merged = await store.mergePlayer(guestId, identity.player.player_id);
     await store.audit({ kind: 'bind-guest', actor: identity.user.user_id, ip, detail: guestId });
     return sendJson(req, res, 200, { ok: true, merged: true, player: publicPlayer(merged) });
+  }
+
+  // ---------- 通用游戏存档 ----------
+  const saveMatch = pathname.match(/^\/api\/game-saves\/([a-z0-9_-]{1,48})$/i);
+  if (saveMatch && (method === 'GET' || method === 'PUT')) {
+    const identity = await auth.authenticate(req, { touch: false });
+    if (identity.kind !== 'user') return sendJson(req, res, 401, { ok: false, error: '请先登录' });
+    const gameKey = saveMatch[1].toLowerCase();
+    if (method === 'GET') {
+      const save = await store.getGameSave(identity.user.user_id, gameKey);
+      return sendJson(req, res, 200, { ok: true, save });
+    }
+    if (!limiter.post.take(`save:${identity.user.user_id}`)) return tooMany(res, req);
+    const body = await readJson(req);
+    if (!body.data || typeof body.data !== 'object' || Array.isArray(body.data)) {
+      return sendJson(req, res, 400, { ok: false, error: 'data 必须是对象' });
+    }
+    if (JSON.stringify(body.data).length > 256000) {
+      return sendJson(req, res, 413, { ok: false, error: '存档不能超过 256KB' });
+    }
+    const version = clampInt(body.version, 1, 2147483647, 1);
+    const save = await store.upsertGameSave(identity.user.user_id, gameKey, body.data, version);
+    return sendJson(req, res, 200, { ok: true, save });
   }
 
   // ---------- 玩家 ----------

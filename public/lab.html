@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>万象实验室 · 化学物理沙盒</title>
+  <meta name="description" content="万象互动馆化学与物理开放沙盒：基础器材免费使用，更多器材可通过抖音关注荣誉解锁。">
+</head>
+<body>
+  <main class="lab-app">
+    <header class="lab-header">
+      <a class="lab-back" href="/">← 万象互动馆</a>
+      <div class="lab-title">
+        <span>OMNI LAB</span>
+        <h1>万象实验室</h1>
+      </div>
+      <div class="lab-header-right">
+        <div class="lab-progress-pill">实验积分 <b id="labXP">0</b></div>
+        <button class="lab-unlock-btn" id="openUnlock">解锁更多器材</button>
+      </div>
+    </header>
+
+    <nav class="lab-tabs">
+      <button class="on" data-tab="chem">化学烧杯</button>
+      <button data-tab="phys">物理沙盒</button>
+      <button data-tab="guide">实验手册</button>
+    </nav>
+
+    <section class="lab-panel" id="panel-chem">
+      <aside class="lab-rack">
+        <div class="rack-group">
+          <h3>基础试剂</h3>
+          <div class="reagent-grid" id="basicReagents"></div>
+        </div>
+        <div class="rack-group locked-group" id="advancedChemGroup">
+          <h3>进阶试剂与器材 <span class="lock-mini">关注解锁</span></h3>
+          <div class="reagent-grid" id="advancedReagents"></div>
+        </div>
+        <div class="rack-actions">
+          <button id="heatBtn">点燃酒精灯</button>
+          <button id="stirBtn">搅拌</button>
+          <button class="danger" id="emptyBeaker">清空烧杯</button>
+        </div>
+      </aside>
+
+      <div class="lab-stage chem-stage">
+        <div class="chem-readout">
+          <div><span>温度</span><b id="chemTemp">24.0°C</b></div>
+          <div><span>状态</span><b id="chemState">等待试剂</b></div>
+          <div><span>气泡</span><b id="chemBubbles">无</b></div>
+        </div>
+        <div class="burner" id="burner"><i></i></div>
+        <div class="beaker-wrap">
+          <div class="beaker">
+            <div class="liquid" id="liquid"></div>
+            <div class="bubble-layer" id="bubbleLayer"></div>
+            <div class="beaker-mark m1"></div>
+            <div class="beaker-mark m2"></div>
+            <div class="beaker-mark m3"></div>
+          </div>
+          <div class="beaker-label" id="beakerLabel">空烧杯</div>
+        </div>
+        <div class="reaction-log" id="reactionLog">
+          <p class="muted">提示：先加入两种试剂，再尝试加热或搅拌。所有反应均为简化教学模拟，不能替代真实实验安全规范。</p>
+        </div>
+      </div>
+
+      <aside class="lab-missions">
+        <h3>今日实验任务</h3>
+        <div id="chemMissions"></div>
+      </aside>
+    </section>
+
+    <section class="lab-panel hidden" id="panel-phys">
+      <aside class="lab-rack">
+        <div class="rack-group">
+          <h3>基础物体</h3>
+          <div class="phys-tools">
+            <button data-phys="ball">圆形小球</button>
+            <button data-phys="box">方块</button>
+            <button data-phys="erase">擦除模式</button>
+          </div>
+        </div>
+        <div class="rack-group locked-group" id="advancedPhysGroup">
+          <h3>进阶装置 <span class="lock-mini">关注解锁</span></h3>
+          <div class="phys-tools">
+            <button data-phys="ramp">固定斜面</button>
+            <button data-phys="burst">爆炸冲量</button>
+            <button data-phys="pendulum">摆锤</button>
+          </div>
+        </div>
+        <div class="rack-group">
+          <h3>环境参数</h3>
+          <label class="slider-line">重力 <input id="gravity" type="range" min="0" max="22" step="0.1" value="9.8"><b id="gravityVal">9.8</b></label>
+          <label class="slider-line">弹性 <input id="bounce" type="range" min="0" max="0.95" step="0.05" value="0.55"><b id="bounceVal">0.55</b></label>
+          <div class="rack-actions">
+            <button id="pausePhys">暂停</button>
+            <button class="danger" id="clearPhys">清空</button>
+          </div>
+        </div>
+      </aside>
+      <div class="phys-stage">
+        <canvas id="physCanvas"></canvas>
+        <div class="phys-hint">点击空白处生成物体；拖动物体可抛掷。斜面模式下点击两点生成斜坡。</div>
+      </div>
+      <aside class="lab-missions">
+        <h3>物理挑战</h3>
+        <div id="physMissions"></div>
+      </aside>
+    </section>
+
+    <section class="lab-panel hidden guide-panel" id="panel-guide">
+      <article>
+        <h2>安全说明</h2>
+        <p>本沙盒是程序化简化模型，不用于预测真实化学品用量、危险性或工业反应。请勿在家模仿强酸强碱、明火、密闭气体等操作。</p>
+        <h2>解锁说明</h2>
+        <p>网页无法直接读取你的抖音关注关系。当前采用“抖音主页跳转 + 主动荣誉解锁”：打开作者主页并确认关注后，可在本机和登录云存档中解锁进阶器材。若作者后续提供官方兑换码，也可接入兑换码校验。</p>
+        <h2>实验手册</h2>
+        <ol id="guideList"></ol>
+      </article>
+    </section>
+  </main>
+
+  <div class="unlock-modal" id="unlockModal" aria-hidden="true">
+    <div class="unlock-card">
+      <button class="modal-x" id="closeUnlock">×</button>
+      <div class="modal-kicker">DOUYIN HONOR UNLOCK</div>
+      <h2>解锁进阶实验器材</h2>
+      <p>前往抖音关注作者，然后完成本地确认。解锁状态会随登录账号同步到服务器。</p>
+      <div class="check-steps">
+        <div><b>1</b><span>打开作者抖音主页（当前为抖音入口，作者主页链接可在源码配置）。</span></div>
+        <div><b>2</b><span>在抖音中点击“关注”。</span></div>
+        <div><b>3</b><span>返回本页，等待 5 秒检查倒计时后点击“我已关注”。</span></div>
+      </div>
+      <a class="douyin-btn" id="douyinLink" href="https://www.douyin.com/" target="_blank" rel="noopener noreferrer">打开抖音 / 作者主页</a>
+      <button class="confirm-follow" id="confirmFollow" disabled>请先打开抖音并等待 <span id="followCount">5</span>s</button>
+      <p class="honor-note">说明：这不是抖音官方关注校验接口；未接入抖音开放平台前，不能声称系统已自动验证关注。</p>
+    </div>
+  </div>
+
+  <div class="lab-toast" id="labToast"></div>
+</body>
+</html>

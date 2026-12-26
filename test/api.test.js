@@ -312,6 +312,33 @@ function makeSseReader(reader) {
     global.__loginCookie = (login.headers.get('set-cookie') || '').split(';')[0];
   });
 
+  await test('登录账号可读写通用游戏云存档', async () => {
+    const cookie = global.__loginCookie;
+    const key = 'apex-dusk';
+    const anonymous = await jfetch(`/api/game-saves/${key}`);
+    assert.strictEqual(anonymous.status, 401);
+
+    const empty = await jfetch(`/api/game-saves/${key}`, { cookie });
+    assert.strictEqual(empty.status, 200);
+    assert.strictEqual(empty.data.save, null);
+
+    const payload = { xp: 1280, coins: 640, owned: [0, 2], selected: 2 };
+    const put = await jfetch(`/api/game-saves/${key}`, {
+      method: 'PUT', cookie, body: { data: payload, version: 1 }
+    });
+    assert.strictEqual(put.status, 200, JSON.stringify(put.data));
+    assert.strictEqual(put.data.save.data.xp, 1280);
+    assert.strictEqual(put.data.save.version, 1);
+
+    const got = await jfetch(`/api/game-saves/${key}`, { cookie });
+    assert.deepStrictEqual(got.data.save.data.owned, [0, 2]);
+
+    const bad = await jfetch(`/api/game-saves/${key}`, {
+      method: 'PUT', cookie, body: { data: [1, 2] }
+    });
+    assert.strictEqual(bad.status, 400);
+  });
+
   await test('排行榜按分数降序且带名次', async () => {
     const res = await jfetch('/api/leaderboard?limit=10');
     assert.strictEqual(res.status, 200);
@@ -413,6 +440,24 @@ function makeSseReader(reader) {
     assert.strictEqual(chess.status, 200);
     const chessHtml = await chess.text();
     assert.ok(chessHtml.includes('/account-widget.js'));
+    assert.ok(chessHtml.includes('/cloud-save.js'));
+
+    const apex = await fetch(`${BASE}/apps/apex-dusk.html`, { headers: { 'Accept-Encoding': 'identity' } });
+    assert.strictEqual(apex.status, 200);
+    const apexHtml = await apex.text();
+    assert.ok(apexHtml.includes('/apex-race.js'));
+    assert.ok(apexHtml.includes('/apex-race.css'));
+
+    const lab = await fetch(`${BASE}/lab.html`, { headers: { 'Accept-Encoding': 'identity' } });
+    assert.strictEqual(lab.status, 200);
+    const labHtml = await lab.text();
+    assert.ok(labHtml.includes('/lab.js'));
+    assert.ok(labHtml.includes('/account-widget.js'));
+
+    for (const asset of ['/cloud-save.js', '/apex-race.js', '/apex-race.css', '/lab.js', '/lab.css']) {
+      const res = await fetch(`${BASE}${asset}`);
+      assert.strictEqual(res.status, 200, asset);
+    }
   });
 
   await test('限流：登录失败超过阈值返回 429', async () => {
