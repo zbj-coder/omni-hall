@@ -19,12 +19,16 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 
 const { openDB } = require('./lib/db');
-const { Store, publicPlayer, publicUser, publicMatch, randomId } = require('./lib/store');
+const {
+  Store, publicPlayer, publicGameRating, publicUser, publicMatch, randomId
+} = require('./lib/store');
 const {
   Auth, sessionCookie, clearSessionCookie, isSecureRequest, sha256, SESSION_TTL_MS
 } = require('./lib/auth');
 const { Verifier, clampInt } = require('./lib/verify');
 const { RoomHub } = require('./lib/rooms');
+const { Matchmaker } = require('./lib/matchmaking');
+const { settleXiangqiRoom } = require('./lib/rating-service');
 const { BackupManager } = require('./lib/backup');
 const { createLimiters, clientIp } = require('./lib/ratelimit');
 
@@ -36,12 +40,13 @@ const MAX_BODY = Number(process.env.MAX_BODY || 1.5 * 1024 * 1024);
 const ADMIN_TOKEN = String(process.env.ADMIN_TOKEN || '').trim();
 const ALLOWED_ORIGIN = process.env.CORS_ORIGIN || '';
 const ALLOW_REGISTRATION = String(process.env.ALLOW_REGISTRATION || '1') !== '0';
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 
 const store = new Store(null);
 const auth = new Auth(store, { allowRegistration: ALLOW_REGISTRATION });
 const verifier = new Verifier(store);
 const rooms = new RoomHub();
+const matchmaker = new Matchmaker(rooms);
 const limiter = createLimiters();
 let backup = null;
 
@@ -185,18 +190,27 @@ function acceptsGzip(req) {
 }
 
 const ACCOUNT_WIDGET_TAG = '<script src="/account-widget.js" defer></script>';
+const HOME_AUTH_TAG = '<script src="/home-auth.js" defer></script>';
 
-function shouldInjectAccountWidget(filePath) {
-  return /(?:^|[\\/])(?:chess|qilu-chess)\.html$/i.test(filePath);
+function injectionTagsFor(filePath) {
+  const tags = [];
+  if (/(?:^|[\\/])index\.html$/i.test(filePath)) tags.push(HOME_AUTH_TAG);
+  if (/(?:^|[\\/])(?:chess|qilu-chess|xiangqi)\.html$/i.test(filePath)) tags.push(ACCOUNT_WIDGET_TAG);
+  return tags;
 }
 
-function injectAccountWidget(buffer) {
+function injectHtmlTags(buffer, tags) {
   let html = buffer.toString('utf8');
-  if (html.includes('/account-widget.js')) return buffer;
+  const missing = tags.filter(tag => {
+    const src = tag.match(/src="([^"]+)"/);
+    return !src || !html.includes(src[1]);
+  });
+  if (!missing.length) return buffer;
+  const injection = missing.join('');
   if (/<\/body>/i.test(html)) {
-    html = html.replace(/<\/body>/i, `${ACCOUNT_WIDGET_TAG}</body>`);
+    html = html.replace(/<\/body>/i, `${injection}</body>`);
   } else {
-    html += ACCOUNT_WIDGET_TAG;
+    html += injection;
   }
   return Buffer.from(html, 'utf8');
 }
@@ -239,8 +253,9 @@ function serveStatic(req, res, pathname) {
       res.end();
       return;
     }
-    const injectAccount = shouldInjectAccountWidget(filePath);
-    const canGzip = acceptsGzip(req) && (injectAccount || stat.size > 1024) && COMPRESSIBLE.has(type);
+    const injectTags = injectionTagsFor(filePath);
+    const shouldInject = injectTags.length > 0;
+    const canGzip = acceptsGzip(req) && (shouldInject || stat.size > 1024) && COMPRESSIBLE.has(type);
     const headers = {
       'Content-Type': type,
       'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400',
@@ -254,13 +269,13 @@ function serveStatic(req, res, pathname) {
     res.writeHead(200, headers);
     if (req.method === 'HEAD') { res.end(); return; }
 
-    if (injectAccount) {
+    if (shouldInject) {
       fs.readFile(filePath, (readErr, raw) => {
         if (readErr) {
           res.destroy();
           return;
         }
-        const body = injectAccountWidget(raw);
+        const body = injectHtmlTags(raw, injectTags);
         if (canGzip) {
           zlib.gzip(body, { level: 6 }, (gzipErr, compressed) => {
             if (gzipErr) { res.destroy(); return; }
@@ -302,6 +317,7 @@ async function handle(req, res) {
   if (!pathname.startsWith('/api/')) {
     if (method === 'GET' || method === 'HEAD') {
       if (pathname === '/login') return serveStatic(req, res, '/login.html');
+      if (pathname === '/xiangqi') return serveStatic(req, res, '/xiangqi.html');
       return serveStatic(req, res, pathname);
     }
     return sendJson(req, res, 405, { ok: false, error: 'Method Not Allowed' });
@@ -319,6 +335,7 @@ async function handle(req, res) {
       time: new Date().toISOString(),
       stats,
       rooms: rooms.stats(),
+      matchmaking: matchmaker.stats(),
       backup: backup ? backup.lastSnapshot : null
     });
   }
@@ -328,7 +345,7 @@ async function handle(req, res) {
       ok: true,
       version: VERSION,
       registration: ALLOW_REGISTRATION,
-      features: ['accounts', 'engine-arbitration', 'server-elo', 'relay-rooms', 'backups'],
+      features: ['accounts', 'engine-arbitration', 'server-elo', 'relay-rooms', 'matchmaking', 'xiangqi', 'backups'],
       limits: {
         minMatchIntervalMs: Number(process.env.MIN_MATCH_INTERVAL_MS || 3000),
         dailyRated: Number(process.env.DAILY_RATED_LIMIT || 80)
@@ -343,10 +360,29 @@ async function handle(req, res) {
 
   if (pathname === '/api/leaderboard' && method === 'GET') {
     const limit = clampInt(url.searchParams.get('limit'), 1, 500, 100);
+    const gameType = url.searchParams.get('game') === 'xiangqi' ? 'xiangqi' : 'chess';
+    if (gameType === 'xiangqi') {
+      const rows = await store.gameLeaderboard('xiangqi', limit);
+      return sendJson(req, res, 200, {
+        ok: true,
+        gameType,
+        players: rows.map((r, i) => ({
+          rank: i + 1,
+          playerId: r.player_id,
+          name: r.name,
+          rating: r.rating,
+          wins: r.wins,
+          draws: r.draws,
+          losses: r.losses,
+          games: r.wins + r.draws + r.losses
+        }))
+      });
+    }
     const includeBots = url.searchParams.get('bots') !== '0';
     const rows = await store.leaderboard(limit, includeBots);
     return sendJson(req, res, 200, {
       ok: true,
+      gameType,
       players: rows.map((p, i) => publicPlayer({ ...p, rank: i + 1 }))
     });
   }
@@ -409,11 +445,16 @@ async function handle(req, res) {
       });
     }
     const rank = await store.playerRank(identity.player.player_id);
+    const xiangqiRating = await store.getGameRating(identity.player.player_id, 'xiangqi');
     return sendJson(req, res, 200, {
       ok: true,
       authenticated: true,
       user: publicUser(identity.user),
-      player: publicPlayer({ ...identity.player, rank })
+      player: publicPlayer({ ...identity.player, rank }),
+      ratings: {
+        chess: publicPlayer({ ...identity.player, rank }),
+        xiangqi: publicGameRating(xiangqiRating)
+      }
     });
   }
 
@@ -526,6 +567,39 @@ async function handle(req, res) {
     return sendJson(req, res, 200, { ok: true, matches: rows.map(publicMatch) });
   }
 
+  // ---------- 陌生人匹配 ----------
+  if (pathname === '/api/matchmaking/join' && method === 'POST') {
+    if (!limiter.post.take(ip)) return tooMany(res, req);
+    const identity = await auth.authenticate(req, { touch: false });
+    if (identity.kind !== 'user' || !identity.player) {
+      return sendJson(req, res, 401, { ok: false, error: '请先登录后再匹配陌生人' });
+    }
+    const body = await readJson(req);
+    const gameType = body.gameType === 'xiangqi' ? 'xiangqi' : 'chess';
+    const ratingRow = gameType === 'xiangqi'
+      ? await store.getGameRating(identity.player.player_id, gameType)
+      : identity.player;
+    const result = matchmaker.join({
+      playerId: identity.player.player_id,
+      name: identity.player.name || identity.user.display_name,
+      rating: ratingRow ? ratingRow.rating : 800,
+      gameType
+    });
+    return sendJson(req, res, result.ok ? 200 : (result.status || 400), result);
+  }
+
+  if (pathname === '/api/matchmaking/status' && method === 'GET') {
+    const identity = await auth.authenticate(req, { touch: false });
+    if (!identity.player) return sendJson(req, res, 401, { ok: false, error: '请先登录' });
+    return sendJson(req, res, 200, { ok: true, ...matchmaker.status(identity.player.player_id) });
+  }
+
+  if (pathname === '/api/matchmaking/leave' && method === 'POST') {
+    const identity = await auth.authenticate(req, { touch: false });
+    if (identity.player) matchmaker.leave(identity.player.player_id);
+    return sendJson(req, res, 200, { ok: true });
+  }
+
   // ---------- 房间中转 ----------
   if (pathname === '/api/rooms' && method === 'POST') {
     if (!limiter.post.take(ip)) return tooMany(res, req);
@@ -534,7 +608,10 @@ async function handle(req, res) {
     const created = rooms.create({
       playerId: identity.player ? identity.player.player_id : null,
       name: auth.validateDisplayName(body.name || (identity.player && identity.player.name), '房主'),
-      color: body.color
+      color: body.color,
+      gameType: body.gameType === 'xiangqi' ? 'xiangqi' : 'chess',
+      rated: body.rated === true,
+      source: body.source === 'matchmaking' ? 'matchmaking' : 'friend'
     });
     if (!created.ok) return sendJson(req, res, created.status, { ok: false, error: created.error });
     return sendJson(req, res, 201, { ok: true, ...created });
@@ -570,6 +647,14 @@ async function handle(req, res) {
     if (!gate.ok) return tooMany(res, req, gate.retryAfterMs);
     const result = rooms.move(roomMove[1], String(body.token || ''), body.uci);
     if (!result.ok) return sendJson(req, res, result.status, { ok: false, error: result.error });
+    if (result.end) {
+      const room = rooms.get(roomMove[1]);
+      const rating = await settleXiangqiRoom(store, room);
+      if (rating) {
+        result.rating = rating;
+        rooms.broadcast(room, { type: 'rating', rating });
+      }
+    }
     return sendJson(req, res, 200, { ok: true, ...result });
   }
 
@@ -579,8 +664,17 @@ async function handle(req, res) {
     const key = body.token ? `t:${String(body.token).slice(-12)}` : `ip:${ip}`;
     const gate = limiter.room.take(key, 2);
     if (!gate.ok) return tooMany(res, req, gate.retryAfterMs);
-    const result = rooms.action(roomAction[1], String(body.token || ''), String(body.type || ''), body);
+    const actionType = String(body.type || '');
+    const result = rooms.action(roomAction[1], String(body.token || ''), actionType, body);
     if (!result.ok) return sendJson(req, res, result.status, { ok: false, error: result.error });
+    if (actionType === 'flag') {
+      const room = rooms.get(roomAction[1]);
+      const rating = await settleXiangqiRoom(store, room);
+      if (rating) {
+        result.rating = rating;
+        rooms.broadcast(room, { type: 'rating', rating });
+      }
+    }
     return sendJson(req, res, 200, { ok: true, ...result });
   }
 

@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>棋路 · 中国象棋学习室</title>
+<style>
+:root{
+  --ink:#241d16; --muted:#756858; --paper:#f7efdf; --card:#fffaf1; --line:#e2d2b8;
+  --red:#a83a2c; --red2:#c8553d; --green:#3f6b34; --green2:#5f8f4e; --gold:#b98a3a;
+  --shadow:0 22px 60px rgba(74,49,24,.16);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;background:
+ radial-gradient(circle at 12% 0%,rgba(200,85,61,.12),transparent 34%),
+ radial-gradient(circle at 90% 8%,rgba(63,107,52,.13),transparent 32%),
+ linear-gradient(180deg,#f4ead8,#efe2cb);}
+a{color:inherit}
+.top{max-width:1220px;margin:0 auto;padding:22px 22px 8px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.brand{display:flex;align-items:center;gap:13px;text-decoration:none}
+.seal{width:46px;height:46px;border-radius:13px;background:linear-gradient(145deg,var(--red),#7e241b);color:#ffe9c7;display:grid;place-items:center;font-weight:950;font-size:24px;box-shadow:0 10px 24px rgba(168,58,44,.28)}
+.brand h1{font-size:21px;margin:0;letter-spacing:.04em}.brand p{margin:3px 0 0;color:var(--muted);font-size:12px}
+.top-actions{display:flex;gap:9px;flex-wrap:wrap;justify-content:flex-end}
+.btn{border:1px solid var(--line);background:rgba(255,250,241,.9);color:var(--ink);border-radius:13px;padding:10px 14px;font:inherit;font-weight:850;cursor:pointer;transition:.16s transform,.16s box-shadow,.16s background}
+.btn:hover{transform:translateY(-1px);box-shadow:0 10px 22px rgba(83,57,28,.12)}
+.btn.primary{background:linear-gradient(145deg,var(--green2),var(--green));color:#fff;border-color:transparent}
+.btn.red{background:linear-gradient(145deg,var(--red2),var(--red));color:#fff;border-color:transparent}
+.btn.gold{background:linear-gradient(145deg,#d2a657,var(--gold));color:#fff;border-color:transparent}
+.btn.ghost{background:transparent}.btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+.wrap{max-width:1220px;margin:0 auto;padding:14px 22px 42px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(330px,.85fr);gap:20px;align-items:start}
+.board-card,.panel{background:rgba(255,250,241,.92);border:1px solid rgba(226,210,184,.9);border-radius:26px;box-shadow:var(--shadow)}
+.board-card{padding:18px}.board-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.board-title{font-weight:950;font-size:17px}.status-pill{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:7px 11px;background:#f1e6d3;color:#665744;font-size:12px;font-weight:850}
+.dot{width:8px;height:8px;border-radius:50%;background:#b7a992}.dot.red{background:var(--red)}.dot.green{background:var(--green2);box-shadow:0 0 0 4px rgba(95,143,78,.14)}
+.stage{width:100%;max-width:620px;margin:0 auto;aspect-ratio:8/9;position:relative;border-radius:18px;background:
+ linear-gradient(135deg,#e8bd78,#d99b52 48%,#c9823e);border:10px solid #7b421f;box-shadow:inset 0 0 0 2px rgba(91,48,20,.35),0 18px 38px rgba(89,55,22,.25);user-select:none;touch-action:manipulation}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.layer{position:absolute;inset:0}
+.point{position:absolute;width:11.111%;aspect-ratio:1;transform:translate(-50%,-50%);border:0;background:transparent;padding:0;cursor:pointer;display:grid;place-items:center;border-radius:50%}
+.point:focus-visible{outline:3px solid rgba(63,107,52,.55);outline-offset:-3px}
+.piece{width:82%;height:82%;border-radius:50%;display:grid;place-items:center;font-weight:950;font-size:clamp(20px,5.1vw,38px);line-height:1;
+ background:radial-gradient(circle at 34% 28%,#fff7df,#f1d99d 58%,#d6ad62);border:2px solid #7a4322;box-shadow:0 5px 10px rgba(65,35,12,.35),inset 0 0 0 2px rgba(255,248,220,.55)}
+.piece.b{color:#222;border-color:#33231a}.piece.w{color:var(--red);border-color:#8d2e22}
+.point.selected .piece{box-shadow:0 0 0 4px rgba(63,107,52,.35),0 8px 16px rgba(65,35,12,.35);transform:translateY(-2px)}
+.point.last::after{content:"";position:absolute;width:76%;height:76%;border:3px solid rgba(196,69,45,.55);border-radius:50%;pointer-events:none}
+.hint-dot{position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(63,107,52,.55);box-shadow:0 0 0 4px rgba(255,255,255,.18)}
+.hint-ring{position:absolute;width:84%;height:84%;border-radius:50%;border:4px dashed rgba(63,107,52,.72)}
+.zone-mark{position:absolute;width:92%;height:92%;border-radius:16%;background:rgba(63,107,52,.16);border:2px dashed rgba(63,107,52,.5);pointer-events:none}
+.board-foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.panel{padding:18px;min-height:560px}.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;background:#efe3cf;padding:5px;border-radius:15px;margin-bottom:15px}
+.tab{border:0;border-radius:11px;padding:10px 6px;background:transparent;font:inherit;font-weight:900;color:var(--muted);cursor:pointer}.tab.active{background:#fffaf1;color:var(--ink);box-shadow:0 6px 16px rgba(83,57,28,.12)}
+.pane{display:none}.pane.active{display:block}
+h2{font-size:18px;margin:4px 0 10px}.muted{color:var(--muted);font-size:13px;line-height:1.75}
+.lesson-grid{display:grid;gap:10px}.lesson{text-align:left;border:1px solid var(--line);background:#fffdf8;border-radius:16px;padding:13px 14px;cursor:pointer;font:inherit}
+.lesson b{display:block;font-size:14px;margin-bottom:4px}.lesson span{display:block;color:var(--muted);font-size:12px;line-height:1.6}
+.lesson.active{border-color:rgba(63,107,52,.55);box-shadow:0 0 0 3px rgba(95,143,78,.12)}
+.lesson-detail{margin-top:13px;padding:14px;border-radius:16px;background:#f3ead9;border:1px solid var(--line);line-height:1.8;font-size:13px}
+.lesson-detail h3{margin:0 0 7px;font-size:15px}.lesson-detail .btn{margin-top:10px}
+.control-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
+.control-grid .btn{width:100%}.field{width:100%;border:1px solid var(--line);border-radius:13px;padding:11px 12px;font:inherit;background:#fffdf8;margin:7px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.row .btn{flex:0 0 auto}
+.switch-row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.chip{border:1px solid var(--line);background:#fffdf8;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:900;cursor:pointer}.chip.active{background:var(--green);color:#fff;border-color:transparent}
+.move-log{margin-top:13px;border:1px solid var(--line);border-radius:16px;background:#fffdf8;max-height:230px;overflow:auto;padding:10px}
+.move-log table{width:100%;border-collapse:collapse;font-size:12px}.move-log td{padding:6px 7px;border-bottom:1px solid #f0e5d2}.move-log tr:last-child td{border-bottom:0}
+.empty{color:#9a8d7b;text-align:center;padding:18px 8px;font-size:12px}
+.online-card{border:1px solid var(--line);background:#fffdf8;border-radius:17px;padding:14px;margin-bottom:11px}
+.online-card h3{margin:0 0 8px;font-size:15px}.room-code{font-size:26px;letter-spacing:.18em;font-weight:950;color:var(--red);text-align:center;background:#f6ead7;border-radius:14px;padding:12px;margin:10px 0}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:7px 0;border-bottom:1px dashed #e6d8c1}.kv:last-child{border-bottom:0}.kv b{text-align:right}
+.leaderboard{margin-top:12px}.leaderboard ol{margin:8px 0 0;padding-left:22px;font-size:13px;line-height:1.9}.leaderboard li::marker{color:var(--gold);font-weight:950}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#241d16;color:#fff4df;padding:12px 16px;border-radius:999px;font-size:13px;font-weight:800;opacity:0;pointer-events:none;transition:.2s;z-index:1000;max-width:min(92vw,560px);box-shadow:0 16px 40px rgba(0,0,0,.25)}.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.result-modal{position:fixed;inset:0;background:rgba(35,24,14,.48);display:none;align-items:center;justify-content:center;z-index:999;padding:20px}.result-modal.show{display:flex}.modal-card{width:min(420px,100%);background:var(--card);border-radius:24px;padding:24px;text-align:center;box-shadow:var(--shadow)}.modal-card h2{font-size:28px;margin-bottom:8px}.modal-card p{color:var(--muted);line-height:1.7}
+@media(max-width:920px){.wrap{grid-template-columns:1fr}.panel{min-height:auto}.top{align-items:flex-start}.brand h1{font-size:18px}}
+@media(max-width:560px){.top,.wrap{padding-left:12px;padding-right:12px}.board-card,.panel{border-radius:20px;padding:13px}.top-actions .btn{padding:9px 10px;font-size:12px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">
+    <span class="seal">棋</span>
+    <span><h1>棋路 · 中国象棋学习室</h1><p>规则课程 · 本地对弈 · 好友房间 · 陌生人匹配</p></span>
+  </a>
+  <nav class="top-actions">
+    <a class="btn ghost" href="/chess.html">国际象棋</a>
+    <a class="btn ghost" href="/">返回大厅</a>
+    <a class="btn primary" href="/login?next=%2Fxiangqi.html">登录 / 注册</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="board-card">
+    <div class="board-head">
+      <div class="board-title" id="boardTitle">自由练习</div>
+      <span class="status-pill"><i class="dot" id="statusDot"></i><span id="statusText">红方行棋</span></span>
+    </div>
+    <div class="stage" id="stage">
+      <svg viewBox="0 0 800 900" preserveAspectRatio="none" aria-hidden="true">
+        <rect x="20" y="20" width="760" height="860" rx="8" fill="none" stroke="#6f3b1d" stroke-width="5"/>
+        <g stroke="#70401f" stroke-width="2.2" opacity=".9">
+          <line x1="20" y1="106" x2="780" y2="106"/><line x1="20" y1="192" x2="780" y2="192"/>
+          <line x1="20" y1="278" x2="780" y2="278"/><line x1="20" y1="364" x2="780" y2="364"/>
+          <line x1="20" y1="536" x2="780" y2="536"/><line x1="20" y1="622" x2="780" y2="622"/>
+          <line x1="20" y1="708" x2="780" y2="708"/><line x1="20" y1="794" x2="780" y2="794"/>
+          <line x1="20" y1="20" x2="20" y2="880"/><line x1="780" y1="20" x2="780" y2="880"/>
+          <line x1="104.4" y1="20" x2="104.4" y2="364"/><line x1="104.4" y1="536" x2="104.4" y2="880"/>
+          <line x1="188.9" y1="20" x2="188.9" y2="364"/><line x1="188.9" y1="536" x2="188.9" y2="880"/>
+          <line x1="273.3" y1="20" x2="273.3" y2="364"/><line x1="273.3" y1="536" x2="273.3" y2="880"/>
+          <line x1="357.8" y1="20" x2="357.8" y2="364"/><line x1="357.8" y1="536" x2="357.8" y2="880"/>
+          <line x1="442.2" y1="20" x2="442.2" y2="364"/><line x1="442.2" y1="536" x2="442.2" y2="880"/>
+          <line x1="526.7" y1="20" x2="526.7" y2="364"/><line x1="526.7" y1="536" x2="526.7" y2="880"/>
+          <line x1="611.1" y1="20" x2="611.1" y2="364"/><line x1="611.1" y1="536" x2="611.1" y2="880"/>
+          <line x1="695.6" y1="20" x2="695.6" y2="364"/><line x1="695.6" y1="536" x2="695.6" y2="880"/>
+          <line x1="357.8" y1="20" x2="442.2" y2="192"/><line x1="442.2" y1="20" x2="357.8" y2="192"/>
+          <line x1="357.8" y1="708" x2="442.2" y2="880"/><line x1="442.2" y1="708" x2="357.8" y2="880"/>
+        </g>
+        <text x="245" y="462" font-size="34" fill="#7a4322" opacity=".55" font-weight="900" letter-spacing="18">楚河</text>
+        <text x="492" y="462" font-size="34" fill="#7a4322" opacity=".55" font-weight="900" letter-spacing="18">汉界</text>
+      </svg>
+      <div class="layer" id="layer"></div>
+    </div>
+    <div class="board-foot">
+      <button class="btn" id="undoBtn">悔棋</button>
+      <button class="btn" id="flipBtn">翻转棋盘</button>
+      <button class="btn" id="hintBtn">提示一步</button>
+      <button class="btn red" id="resetBtn">重新开始</button>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div class="tabs">
+      <button class="tab active" data-tab="learn">学习</button>
+      <button class="tab" data-tab="local">练习/AI</button>
+      <button class="tab" data-tab="online">在线对战</button>
+    </div>
+
+    <section class="pane active" id="pane-learn">
+      <h2>中国象棋入门</h2>
+      <p class="muted">点击课程可在真实棋盘上高亮棋子走法。先掌握棋子活动范围，再学习基本杀法。</p>
+      <div class="lesson-grid" id="lessonGrid"></div>
+      <div class="lesson-detail" id="lessonDetail"></div>
+    </section>
+
+    <section class="pane" id="pane-local">
+      <h2>本地练习</h2>
+      <div class="switch-row">
+        <button class="chip active" data-mode="local">双人同屏</button>
+        <button class="chip" data-mode="ai-red">我执红</button>
+        <button class="chip" data-mode="ai-black">我执黑</button>
+      </div>
+      <div class="control-grid">
+        <button class="btn primary" id="localStart">开始新局</button>
+        <button class="btn gold" id="aiHint">AI 建议</button>
+      </div>
+      <p class="muted" id="aiHelp">双人同屏模式下，红方先行，轮流点击己方棋子和目标点。</p>
+      <div class="move-log" id="localLog"><div class="empty">尚未走子</div></div>
+    </section>
+
+    <section class="pane" id="pane-online">
+      <h2>在线对战</h2>
+      <div id="onlineAuth" class="online-card" style="display:none">
+        <h3>登录后匹配陌生人</h3>
+        <p class="muted">账号、中国象棋 ELO、对局记录和好友房间均保存在服务器。</p>
+        <a class="btn primary" href="/login?next=%2Fxiangqi.html">登录 / 注册</a>
+        <a class="btn ghost" href="/login?mode=register&next=%2Fxiangqi.html">创建账号</a>
+      </div>
+
+      <div id="onlineMain">
+        <div class="online-card">
+          <h3>陌生人匹配</h3>
+          <p class="muted">按中国象棋 ELO 就近匹配，由服务器逐步校验走法并结算分数。</p>
+          <div class="row">
+            <button class="btn red" id="matchBtn">快速匹配</button>
+            <button class="btn ghost" id="cancelMatchBtn" disabled>取消</button>
+          </div>
+          <div id="matchStatus" class="muted" style="margin-top:9px">未在队列中。</div>
+        </div>
+
+        <div class="online-card">
+          <h3>好友房间</h3>
+          <div class="row">
+            <button class="btn primary" id="createRoomBtn">创建房间</button>
+            <button class="btn ghost" id="copyInviteBtn" disabled>复制邀请链接</button>
+          </div>
+          <input class="field" id="joinCode" maxlength="6" placeholder="输入 6 位房间号">
+          <button class="btn gold" id="joinRoomBtn" style="width:100%">加入房间</button>
+          <div id="roomInfo" style="display:none;margin-top:12px">
+            <div class="room-code" id="roomCode">------</div>
+            <div class="kv"><span>你的执方</span><b id="roomColor">—</b></div>
+            <div class="kv"><span>对手</span><b id="roomOpponent">等待加入</b></div>
+            <div class="kv"><span>连接</span><b id="roomConn">未连接</b></div>
+            <div class="control-grid">
+              <button class="btn" id="resignBtn">认输</button>
+              <button class="btn primary" id="rematchBtn">再来一局</button>
+            </div>
+            <button class="btn ghost" id="leaveRoomBtn" style="width:100%">离开房间</button>
+          </div>
+        </div>
+
+        <div class="online-card leaderboard">
+          <h3>中国象棋排行榜</h3>
+          <ol id="xqBoard"><li class="empty">加载中…</li></ol>
+        </div>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<div class="toast" id="toast"></div>
+<div class="result-modal" id="resultModal">
+  <div class="modal-card">
+    <h2 id="resultTitle">对局结束</h2>
+    <p id="resultText"></p>
+    <button class="btn primary" id="resultClose">查看棋盘</button>
+  </div>
+</div>
+
+<script src="/xiangqi-engine.js"></script>
+<script>
+(function(){
+  'use strict';
+  var XQ = window.Xiangqi;
+  var $ = function(id){ return document.getElementById(id); };
+  var layer=$('layer'), toastEl=$('toast');
+  var state=XQ.parseFen(XQ.START_FEN);
+  var moves=[];
+  var selected=null, targets=[], zoneMarks=[];
+  var flipped=false, mode='local', aiBusy=false, lessonKey='intro';
+  var online=false, room=null, evt=null, poll=null, matchWaiting=false;
+  var lastPly=0;
+
+  var LESSONS=[
+    {key:'intro',title:'棋盘与九宫',short:'10 行 9 列，楚河汉界分开红黑；上下中央是九宫。',html:'红方在下方、黑方在上方。将帅只能在九宫内直走；棋盘中间的空白河道是象不能越过的边界。',zones:['palace-w','palace-b','river']},
+    {key:'k',title:'将帅',short:'九宫内每次直走一格；双方将帅不能在同一直线无遮挡照面。',focus:[9,4],html:'将帅是胜负核心。将/帅每次只能在九宫内上下或左右走一格。若双方将帅在同一列且中间没有棋子，称为“白脸将”，也不允许形成照面。'},
+    {key:'a',title:'士 / 仕',short:'九宫内斜走一格，是将帅的贴身防线。',focus:[9,3],html:'士和仕只能在九宫内沿斜线走一格，不能离开九宫。它们常用于遮挡将线、保护将帅。'},
+    {key:'b',title:'象 / 相',short:'走“田”字，不能过河；田心被塞时不能走。',focus:[9,2],html:'象/相每次斜走两格，即“田”字。若田字中心有棋子，就是“塞象眼”；象不能越过楚河汉界。'},
+    {key:'n',title:'马',short:'走“日”字；紧邻的马腿被堵住时不能走。',focus:[9,1],html:'马走日：先直走一格再斜走一格。若前进方向紧邻点有棋子，会“蹩马腿”，该方向的跳法全部被封住。'},
+    {key:'r',title:'车',short:'横竖直走任意距离，路径不能越子。',focus:[9,0],html:'车是最强的直线棋子，可沿横线或竖线走任意格数；遇到己方棋子不能通过，遇到第一个敌方棋子可以吃掉并停下。'},
+    {key:'c',title:'炮',short:'移动同车；吃子必须隔一个“炮架”。',focus:[7,1],html:'炮不吃子时像车一样移动。吃子时，炮和目标之间必须恰好有一个任意颜色的棋子作为炮架，俗称“翻山打”。'},
+    {key:'p',title:'兵 / 卒',short:'过河前只能向前；过河后可左右走，不能后退。',focus:[6,0],html:'红兵向上、黑卒向下。未过河时只能前进；越过楚河汉界后增加左右平移，但始终不能后退。'},
+    {key:'mate',title:'基本杀法思路',short:'先限制将帅逃生格，再用车、炮、马或兵形成无法化解的将军。',html:'常见思路包括：白脸将（利用将帅不能照面）、铁门栓（车锁肋道并借助帅力）、马后炮（马控将位、炮在马后将军）。练习时优先观察将军、应将和逃路。'}
+  ];
+
+  function toast(msg, ms){
+    toastEl.textContent=msg; toastEl.classList.add('show');
+    clearTimeout(toast._t); toast._t=setTimeout(function(){toastEl.classList.remove('show');},ms||2600);
+  }
+  function api(path, options){
+    return fetch(path,Object.assign({credentials:'include',headers:{'Content-Type':'application/json'}},options||{}))
+      .then(function(r){return r.json().catch(function(){return {};}).then(function(d){
+        if(!r.ok||d.ok===false){var e=new Error(d.error||('HTTP '+r.status));e.status=r.status;e.data=d;throw e;}
+        return d;
+      });});
+  }
+  function colorName(t){return t==='w'?'红方':'黑方';}
+  function posLabel(r,c){
+    var files='abcdefghi';
+    return files[c]+(9-r);
+  }
+  function describeToken(token, simState){
+    var p=XQ.parseToken(token), piece=simState.board[p.fr][p.fc]||'';
+    var names={K:'帅',A:'仕',B:'相',N:'马',R:'车',C:'炮',P:'兵',k:'将',a:'士',b:'象',n:'马',r:'车',c:'炮',p:'卒'};
+    return colorName(XQ.colorOf(piece))+' '+ (names[piece]||'棋子') +' '+posLabel(p.fr,p.fc)+'→'+posLabel(p.tr,p.tc);
+  }
+  function replayLog(tokens){
+    var sim=XQ.parseFen(XQ.START_FEN), rows=[];
+    tokens.forEach(function(t,i){
+      var text=describeToken(t,sim);
+      var res=XQ.applyToken(sim,t);
+      if(res.ok) sim=res.state;
+      rows.push({no:i+1,text:text,token:t});
+    });
+    return rows;
+  }
+
+  function viewPos(r,c){ return flipped ? {r:9-r,c:8-c} : {r:r,c:c}; }
+  function realPos(vr,vc){ return flipped ? {r:9-vr,c:8-vc} : {r:vr,c:vc}; }
+
+  function render(){
+    layer.innerHTML='';
+    var last = moves.length ? XQ.parseToken(moves[moves.length-1]) : null;
+    var zoneSet={};
+    zoneMarks.forEach(function(z){
+      if(z==='palace-w') [[7,3],[7,4],[7,5],[8,3],[8,4],[8,5],[9,3],[9,4],[9,5]].forEach(add);
+      if(z==='palace-b') [[0,3],[0,4],[0,5],[1,3],[1,4],[1,5],[2,3],[2,4],[2,5]].forEach(add);
+      if(z==='river'){ for(var rr=4;rr<=5;rr++) for(var cc=0;cc<9;cc++) add([rr,cc]); }
+      function add(p){zoneSet[p[0]+','+p[1]]=1;}
+    });
+    for(var vr=0;vr<10;vr++){
+      for(var vc=0;vc<9;vc++){
+        var rp=realPos(vr,vc), r=rp.r,c=rp.c;
+        var vp=viewPos(r,c);
+        var btn=document.createElement('button');
+        btn.className='point';
+        btn.style.left=(vp.c/8*100)+'%';
+        btn.style.top=(vp.r/9*100)+'%';
+        btn.setAttribute('aria-label',r+','+c);
+        if(zoneSet[r+','+c]){var zm=document.createElement('span');zm.className='zone-mark';btn.appendChild(zm);}
+        if(last && ((last.fr===r&&last.fc===c)||(last.tr===r&&last.tc===c))) btn.classList.add('last');
+        if(selected && selected.r===r && selected.c===c) btn.classList.add('selected');
+        var target=targets.find(function(t){return t.tr===r&&t.tc===c;});
+        if(target){var dot=document.createElement('span');dot.className=target.capture?'hint-ring':'hint-dot';btn.appendChild(dot);}
+        var piece=state.board[r][c];
+        if(piece){
+          var pe=document.createElement('span');
+          pe.className='piece '+XQ.colorOf(piece);
+          pe.textContent=XQ.PIECE_NAMES[piece]||piece;
+          btn.appendChild(pe);
+        }
+        btn.addEventListener('click',onPointClick.bind(null,r,c));
+        layer.appendChild(btn);
+      }
+    }
+    updateStatus();
+    renderLog();
+  }
+
+  function updateStatus(){
+    var st=XQ.statusOf(state);
+    var txt=$('statusText'), dot=$('statusDot');
+    if(st.over){
+      txt.textContent=(st.winner==='w'?'红方胜':'黑方胜')+' · '+(st.detail||'终局');
+      dot.className='dot red';
+      showResult((st.winner==='w'?'红方获胜':'黑方获胜'), st.detail||'对局结束');
+    }else{
+      txt.textContent=colorName(state.turn)+'行棋'+(XQ.inCheck(state,state.turn)?' · 将军!':'');
+      dot.className='dot '+(state.turn==='w'?'red':'green');
+    }
+    $('boardTitle').textContent = online ? ('在线房间 '+room.roomId) : (mode==='local'?'双人同屏练习':'人机练习');
+  }
+
+  function renderLog(){
+    var rows=replayLog(moves), el=$('localLog');
+    if(!rows.length){el.innerHTML='<div class="empty">尚未走子</div>';return;}
+    var html='<table><tbody>';
+    for(var i=0;i<rows.length;i+=2){
+      html+='<tr><td>'+(i+1)+'. '+rows[i].text+'</td><td>'+(rows[i+1]?(i+2)+'. '+rows[i+1].text:'')+'</td></tr>';
+    }
+    el.innerHTML=html+'</tbody></table>';
+    el.scrollTop=el.scrollHeight;
+  }
+
+  function clearSelection(){selected=null;targets=[];}
+  function selectPiece(r,c){
+    selected={r:r,c:c};
+    targets=XQ.legalMovesFrom(state,r,c);
+    render();
+  }
+
+  function onPointClick(r,c){
+    if(online){
+      if(!room || room.color!==state.turn){ toast('现在还没轮到你'); return; }
+      handleBoardClick(r,c,function(token){
+        api('/api/rooms/'+room.roomId+'/move',{method:'POST',body:JSON.stringify({token:room.token,uci:token})})
+          .catch(function(e){toast(e.message);syncRoom();});
+      });
+      return;
+    }
+    if(mode!=='local'){
+      var human=mode==='ai-red'?'w':'b';
+      if(state.turn!==human || aiBusy) return;
+    }
+    handleBoardClick(r,c,commitLocal);
+  }
+
+  function handleBoardClick(r,c,commit){
+    var piece=state.board[r][c];
+    if(selected){
+      if(r===selected.r&&c===selected.c){clearSelection();render();return;}
+      var ok=targets.some(function(t){return t.tr===r&&t.tc===c;});
+      if(ok){
+        var token=selected.r+','+selected.c+'-'+r+','+c;
+        clearSelection();
+        commit(token);
+        return;
+      }
+      if(piece && XQ.colorOf(piece)===state.turn){selectPiece(r,c);return;}
+      clearSelection();render();
+      return;
+    }
+    if(piece && XQ.colorOf(piece)===state.turn) selectPiece(r,c);
+  }
+
+  function commitLocal(token){
+    var res=XQ.applyToken(state,token);
+    if(!res.ok){toast(res.error);return;}
+    state=res.state;moves.push(res.move.token);lastPly=moves.length;clearSelection();render();
+    if(!online && mode!=='local' && !XQ.statusOf(state).over) scheduleAi();
+  }
+
+  function loadTokens(tokens){
+    state=XQ.parseFen(XQ.START_FEN);moves=[];clearSelection();
+    (tokens||[]).forEach(function(t){
+      var res=XQ.applyToken(state,t);
+      if(res.ok){state=res.state;moves.push(res.move.token);}
+    });
+    lastPly=moves.length;render();
+  }
+
+  function resetLocal(){
+    online=false;room=null;closeSSE();
+    loadTokens([]);
+    toast('已开始新局');
+  }
+
+  function undoLocal(){
+    if(online){toast('在线对局不能自行悔棋');return;}
+    if(!moves.length)return;
+    var pop = mode==='local' ? 1 : Math.min(2,moves.length);
+    loadTokens(moves.slice(0,moves.length-pop));
+  }
+
+  /* 轻量 AI：子力价值 + 两步 minimax，足够入门练习。 */
+  var VALUE={K:10000,R:900,C:450,N:400,B:200,A:200,P:100,k:10000,r:900,c:450,n:400,b:200,a:200,p:100};
+  function evaluate(s){
+    var score=0;
+    s.board.forEach(function(row){row.forEach(function(p){
+      if(!p)return; var v=VALUE[p]||1; score += XQ.colorOf(p)==='w'?v:-v;
+    });});
+    return score;
+  }
+  function allTokens(s){return XQ.allLegalMoves(s).map(XQ.moveToToken);}
+  function minimax(s,depth,alpha,beta,max){
+    var st=XQ.statusOf(s);
+    if(st.over) return st.winner==='w'?100000-depth:-100000+depth;
+    if(depth===0) return evaluate(s);
+    var tokens=allTokens(s);
+    if(max){
+      var best=-Infinity;
+      for(var i=0;i<tokens.length;i++){var r=XQ.applyToken(s,tokens[i]);if(!r.ok)continue;best=Math.max(best,minimax(r.state,depth-1,alpha,beta,false));alpha=Math.max(alpha,best);if(beta<=alpha)break;}
+      return best;
+    }else{
+      var worst=Infinity;
+      for(var j=0;j<tokens.length;j++){var q=XQ.applyToken(s,tokens[j]);if(!q.ok)continue;worst=Math.min(worst,minimax(q.state,depth-1,alpha,beta,true));beta=Math.min(beta,worst);if(beta<=alpha)break;}
+      return worst;
+    }
+  }
+  function chooseAiMove(){
+    var tokens=allTokens(state), human=mode==='ai-red'?'w':'b', ai=human==='w'?'b':'w';
+    if(!tokens.length)return null;
+    var best=null,bestScore=ai==='w'?-Infinity:Infinity;
+    tokens.sort(function(a,b){return (b.indexOf('-')?0:0);});
+    for(var i=0;i<tokens.length;i++){
+      var r=XQ.applyToken(state,tokens[i]);if(!r.ok)continue;
+      var score=minimax(r.state,2,-Infinity,Infinity,ai==='b');
+      score += Math.random()*12;
+      if(ai==='w'?score>bestScore:score<bestScore){bestScore=score;best=tokens[i];}
+    }
+    return best || tokens[0];
+  }
+  function scheduleAi(){
+    aiBusy=true;
+    setTimeout(function(){
+      try{
+        if(online||XQ.statusOf(state).over)return;
+        var t=chooseAiMove();
+        if(t)commitLocal(t);
+      }finally{aiBusy=false;}
+    },180);
+  }
+  function showHint(){
+    if(online){toast('在线模式不提供 AI 提示');return;}
+    var oldMode=mode;
+    if(mode==='local'){
+      var t=chooseAiMove();
+      if(t){var p=XQ.parseToken(t);selected={r:p.fr,c:p.fc};targets=XQ.legalMovesFrom(state,p.fr,p.fc);render();toast('参考着法已高亮');}
+    }else{
+      var human=mode==='ai-red'?'w':'b';
+      if(state.turn!==human){toast('请等待 AI 走完');return;}
+      mode = human==='w' ? 'ai-black' : 'ai-red'; // 临时让 chooseAiMove 计算当前方
+      var ht=chooseAiMove(); mode=oldMode;
+      if(ht){var hp=XQ.parseToken(ht);selected={r:hp.fr,c:hp.fc};targets=XQ.legalMovesFrom(state,hp.fr,hp.fc);render();}
+    }
+  }
+
+  /* ---------------- 课程 ---------------- */
+  function renderLessons(){
+    var grid=$('lessonGrid');grid.innerHTML='';
+    LESSONS.forEach(function(l){
+      var b=document.createElement('button');b.className='lesson'+(l.key===lessonKey?' active':'');
+      b.innerHTML='<b>'+l.title+'</b><span>'+l.short+'</span>';
+      b.addEventListener('click',function(){lessonKey=l.key;renderLessons();showLesson();});
+      grid.appendChild(b);
+    });
+  }
+  function showLesson(){
+    var l=LESSONS.find(function(x){return x.key===lessonKey;})||LESSONS[0];
+    $('lessonDetail').innerHTML='<h3>'+l.title+'</h3><div>'+l.html+'</div><button class="btn primary" id="viewOnBoard">在棋盘查看</button>';
+    $('viewOnBoard').addEventListener('click',function(){
+      flipped=false;loadTokens([]);zoneMarks=l.zones||[];
+      if(l.focus){selected={r:l.focus[0],c:l.focus[1]};targets=XQ.legalMovesFrom(state,l.focus[0],l.focus[1]);}
+      render();
+    });
+    zoneMarks=l.zones||[];
+    if(l.focus){selected={r:l.focus[0],c:l.focus[1]};targets=XQ.legalMovesFrom(state,l.focus[0],l.focus[1]);}
+    render();
+  }
+
+  /* ---------------- 在线 ---------------- */
+  function setOnlineUI(){
+    $('roomInfo').style.display=room?'block':'none';
+    $('copyInviteBtn').disabled=!room;
+    $('leaveRoomBtn').textContent=room?'离开房间':'离开房间';
+    if(room){
+      $('roomCode').textContent=room.roomId;
+      $('roomColor').textContent=room.color==='w'?'红方（先手）':'黑方（后手）';
+      $('roomOpponent').textContent=room.opponent?room.opponent.name:'等待对手加入';
+      $('roomConn').textContent=room.connected?'已连接':'连接中…';
+    }
+  }
+  function stopPoll(){clearInterval(poll);poll=null;matchWaiting=false;$('cancelMatchBtn').disabled=true;}
+  function closeSSE(){if(evt){try{evt.close();}catch(_){}evt=null;}}
+  async function checkAuth(){
+    try{
+      var me=await api('/api/auth/me');
+      if(!me.authenticated){$('onlineAuth').style.display='block';$('onlineMain').style.opacity=.55;return false;}
+      $('onlineAuth').style.display='none';$('onlineMain').style.opacity=1;
+      return me;
+    }catch(_){$('onlineAuth').style.display='block';$('onlineMain').style.opacity=.55;return false;}
+  }
+  async function loadBoard(){
+    try{
+      var d=await api('/api/leaderboard?game=xiangqi&limit=10');
+      $('xqBoard').innerHTML=d.players.length?d.players.map(function(p){return '<li>'+p.name+' · '+p.rating+' 分（'+p.wins+'胜）</li>';}).join(''):'<li class="empty">还没有对局记录</li>';
+    }catch(e){$('xqBoard').innerHTML='<li class="empty">排行榜加载失败</li>';}
+  }
+  function enterRoom(payload){
+    online=true;room={roomId:payload.roomId,token:payload.token,color:payload.color,opponent:payload.opponent||null,connected:false};
+    mode='online';flipped=payload.color==='b';
+    stopPoll();setOnlineUI();connectSSE();
+    toast('已进入房间 '+payload.roomId);
+  }
+  function connectSSE(){
+    closeSSE();
+    evt=new EventSource('/api/rooms/'+room.roomId+'/stream?token='+encodeURIComponent(room.token));
+    evt.onopen=function(){room.connected=true;setOnlineUI();};
+    evt.onmessage=function(ev){
+      var m;try{m=JSON.parse(ev.data);}catch(_){return;}
+      if(m.type==='state'){syncState(m);}
+      if(m.type==='move'){
+        if(m.ply>moves.length){var res=XQ.applyToken(state,m.uci);if(res.ok){state=res.state;moves.push(res.move.token);lastPly=m.ply;render();}}
+      }
+      if(m.type==='peer-joined'){if(room){room.opponent={name:m.name};setOnlineUI();toast(m.name+' 加入房间');}}
+      if(m.type==='peer-online'){if(room){room.opponent={name:m.name};room.connected=true;setOnlineUI();}}
+      if(m.type==='peer-left'){if(room){room.opponent=null;setOnlineUI();}}
+      if(m.type==='end'){showResult(m.end&&m.end.result==='1-0'?'红方胜':m.end&&m.end.result==='0-1'?'黑方胜':'和棋',(m.end&&m.end.reason)||'对局结束');}
+      if(m.type==='rating'&&m.rating){
+        var mine=m.rating.deltas&&m.rating.deltas[room.color];
+        if(typeof mine==='number') toast('ELO 结算：'+(mine>=0?'+':'')+mine+'，当前 '+m.rating.ratings[room.color],4200);
+        loadBoard();
+      }
+      if(m.type==='closed'){toast('房间已关闭');leaveRoom(false);}
+    };
+    evt.onerror=function(){if(room){room.connected=false;setOnlineUI();}};
+  }
+  function syncState(st){
+    if(!room)return;
+    room.connected=true;
+    if(st.players){var op=st.players[room.color==='w'?'b':'w'];room.opponent=op?{name:op.name}:null;}
+    if(Array.isArray(st.moves)) loadTokens(st.moves);
+    setOnlineUI();
+  }
+  async function syncRoom(){
+    if(!room)return;
+    try{var d=await api('/api/rooms/'+room.roomId+'?token='+encodeURIComponent(room.token));syncState(d.room);}catch(_){}
+  }
+  async function joinMatch(){
+    var me=await checkAuth();if(!me){toast('请先登录');return;}
+    try{
+      await api('/api/matchmaking/join',{method:'POST',body:JSON.stringify({gameType:'xiangqi'})});
+      matchWaiting=true;$('cancelMatchBtn').disabled=false;$('matchStatus').textContent='正在寻找 ELO 接近的棋手…';
+      poll=setInterval(async function(){
+        try{
+          var s=await api('/api/matchmaking/status');
+          if(s.status==='matched'){stopPoll();enterRoom(s);}
+          else if(s.status==='waiting'){$('matchStatus').textContent='排队中，第 '+(s.position||1)+' 位，已等待 '+Math.round((s.waitMs||0)/1000)+' 秒';}
+          else {stopPoll();$('matchStatus').textContent='匹配已结束。';}
+        }catch(e){stopPoll();toast(e.message);}
+      },1500);
+    }catch(e){toast(e.message);}
+  }
+  async function createRoom(){
+    var me=await checkAuth();if(!me){toast('请先登录');return;}
+    try{
+      var d=await api('/api/rooms',{method:'POST',body:JSON.stringify({gameType:'xiangqi',color:'w',source:'friend'})});
+      enterRoom(d);
+    }catch(e){toast(e.message);}
+  }
+  async function joinRoom(code){
+    var me=await checkAuth();if(!me){toast('请先登录');return;}
+    code=String(code||$('joinCode').value||'').trim().toUpperCase();
+    if(!/^[A-Z0-9]{6}$/.test(code)){toast('请输入 6 位房间号');return;}
+    try{
+      var d=await api('/api/rooms/'+code+'/join',{method:'POST',body:JSON.stringify({gameType:'xiangqi'})});
+      enterRoom(d);
+    }catch(e){toast(e.message);}
+  }
+  async function leaveRoom(notify){
+    if(room&&notify){try{await api('/api/matchmaking/leave',{method:'POST'});}catch(_){}}
+    if(room&&notify&&room.color==='w'){try{await api('/api/rooms/'+room.roomId,{method:'DELETE',body:JSON.stringify({token:room.token})});}catch(_){}}
+    closeSSE();stopPoll();online=false;room=null;flipped=false;loadTokens([]);setOnlineUI();
+  }
+
+  function showResult(title,text){$('resultTitle').textContent=title;$('resultText').textContent=text||'';$('resultModal').classList.add('show');}
+
+  /* ---------------- 事件 ---------------- */
+  document.querySelectorAll('.tab').forEach(function(tab){
+    tab.addEventListener('click',function(){
+      document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('active');});
+      document.querySelectorAll('.pane').forEach(function(p){p.classList.remove('active');});
+      tab.classList.add('active');$('pane-'+tab.dataset.tab).classList.add('active');
+      if(tab.dataset.tab==='online'){checkAuth();loadBoard();}
+    });
+  });
+  document.querySelectorAll('[data-mode]').forEach(function(c){
+    c.addEventListener('click',function(){
+      document.querySelectorAll('[data-mode]').forEach(function(x){x.classList.remove('active');});
+      c.classList.add('active');mode=c.dataset.mode;resetLocal();
+      $('aiHelp').textContent = mode==='local'?'双人同屏模式下，红方先行。':(mode==='ai-red'?'你执红先行，AI 执黑。':'你执黑，AI 执红先行。');
+      if(mode==='ai-black') scheduleAi();
+    });
+  });
+  $('undoBtn').addEventListener('click',undoLocal);
+  $('flipBtn').addEventListener('click',function(){flipped=!flipped;render();});
+  $('hintBtn').addEventListener('click',showHint);
+  $('resetBtn').addEventListener('click',resetLocal);
+  $('localStart').addEventListener('click',resetLocal);
+  $('aiHint').addEventListener('click',showHint);
+  $('matchBtn').addEventListener('click',joinMatch);
+  $('cancelMatchBtn').addEventListener('click',async function(){try{await api('/api/matchmaking/leave',{method:'POST'});}catch(_){}stopPoll();$('matchStatus').textContent='已取消匹配。';});
+  $('createRoomBtn').addEventListener('click',createRoom);
+  $('joinRoomBtn').addEventListener('click',function(){joinRoom();});
+  $('joinCode').addEventListener('keydown',function(e){if(e.key==='Enter')joinRoom();});
+  $('copyInviteBtn').addEventListener('click',function(){
+    if(!room)return;var url=location.origin+'/xiangqi?room='+room.roomId;
+    navigator.clipboard.writeText(url).then(function(){toast('邀请链接已复制：'+url);}).catch(function(){toast(url,5000);});
+  });
+  $('resignBtn').addEventListener('click',async function(){
+    if(!room)return;if(!confirm('确认认输？'))return;
+    try{await api('/api/rooms/'+room.roomId+'/action',{method:'POST',body:JSON.stringify({token:room.token,type:'flag'})});}catch(e){toast(e.message);}
+  });
+  $('rematchBtn').addEventListener('click',async function(){
+    if(!room)return;
+    try{await api('/api/rooms/'+room.roomId+'/action',{method:'POST',body:JSON.stringify({token:room.token,type:'reset',force:true})});loadTokens([]);}catch(e){toast(e.message);}
+  });
+  $('leaveRoomBtn').addEventListener('click',function(){leaveRoom(true);});
+  $('resultClose').addEventListener('click',function(){$('resultModal').classList.remove('show');});
+
+  var autoRoom=new URLSearchParams(location.search).get('room');
+  renderLessons();render();checkAuth();loadBoard();
+  if(autoRoom){$('joinCode').value=autoRoom;setTimeout(function(){joinRoom(autoRoom);},700);}
+  window.addEventListener('beforeunload',function(){if(evt)evt.close();});
+})();
+</script>
+</body>
+</html>

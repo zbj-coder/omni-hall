@@ -111,18 +111,22 @@
   function renderUser(data) {
     var u = data.user || {};
     var p = data.player || {};
+    var isXiangqi = /xiangqi/.test(location.pathname);
+    var xq = data.ratings && data.ratings.xiangqi;
+    var activeRating = isXiangqi && xq ? xq.rating : p.rating;
     var name = u.displayName || u.username || '已登录';
     root.classList.add('is-user');
-    label.textContent = name + (p.rating != null ? ' · ' + p.rating : '');
+    label.textContent = name + (activeRating != null ? ' · ' + activeRating : '');
     pop.innerHTML = '';
     pop.appendChild(h('p', { class: 'qf-title' }, [name]));
     pop.appendChild(h('p', { class: 'qf-sub' }, ['@' + (u.username || '')]));
     var rating = h('div', { class: 'qf-rating' }, [
-      h('span', {}, ['云端 ELO']), h('b', {}, [p.rating == null ? '—' : String(p.rating)])
+      h('span', {}, [isXiangqi ? ['中国象棋 ELO'] : ['国际象棋 ELO']]),
+      h('b', {}, [activeRating == null ? '—' : String(activeRating)])
     ]);
     pop.appendChild(rating);
     pop.appendChild(h('a', { class: 'qf-primary', href: '/login?next=' + encodeURIComponent(nextPath()) }, ['账号中心']));
-    pop.appendChild(h('a', { class: 'qf-secondary', href: '/chess.html' }, ['返回棋盘']));
+    pop.appendChild(h('a', { class: 'qf-secondary', href: isXiangqi ? '/xiangqi.html' : '/chess.html' }, ['返回棋盘']));
     var logout = h('button', { class: 'qf-secondary', type: 'button' }, ['退出登录']);
     logout.addEventListener('click', async function () {
       logout.disabled = true;
