@@ -1,16 +1,17 @@
-FROM node:20-alpine
+FROM node:22-alpine
 
 WORKDIR /app
 
-COPY package.json ./
+COPY package.json package-lock.json* ./
 RUN npm install --omit=dev
 
 COPY server.js ./
+COPY lib ./lib
 COPY public ./public
 
 ENV NODE_ENV=production
 ENV PORT=8787
-ENV DATA_FILE=/data/data.json
+ENV DATA_DIR=/data
 
 RUN mkdir -p /data
 VOLUME ["/data"]
