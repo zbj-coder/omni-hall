@@ -1,3 +1,10 @@
 node_modules/
 data.json
+data.json.tmp
 *.log
+*.pid
+tools/
+empty*.txt
+tunnel*.txt
+当前临时公网API.txt
+.DS_Store
