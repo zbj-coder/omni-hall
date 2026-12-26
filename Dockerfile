@@ -14,7 +14,6 @@ ENV PORT=8787
 ENV DATA_DIR=/data
 
 RUN mkdir -p /data
-VOLUME ["/data"]
 
 EXPOSE 8787
 
