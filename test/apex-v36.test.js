@@ -29,7 +29,9 @@ new vm.Script(raceUi, { filename: 'apex-race.js' });
 assert.ok(html.includes('max: 208, accel: 64, handling: 64, drift: 62, nitro: 70'), '新手车性能基线应更低');
 assert.ok(html.includes('max: 278, accel: 100, handling: 100, drift: 98, nitro: 100'), '顶级车性能上限应明显更高');
 assert.ok(html.includes('nitroCap'), '氮气需要独立极速上限');
-assert.ok(html.includes('cornerStress'), '弯道需要超速推头/碰撞压力');
+assert.ok(!html.includes('g2.cornerStress'), '玩家弯道不应被自动减速/推头干预');
+assert.ok(!html.includes('const cornerLimit'), '玩家车辆不应存在自动弯道限速');
+assert.ok(html.includes('158 + rng() * 158'), '高速弯之间需要更长直道');
 
 // 十张图必须有独立生态种子、景观签名和更硬的弯角生成器。
 for (const id of [
@@ -72,8 +74,10 @@ let hardestCornerCount = 0;
 for (const track of ctx.RACE_TRACKS) {
   let easyCorners = 0;
   let hardCorners = 0;
+  let hardLayout = null;
   for (let difficulty = 1; difficulty <= 5; difficulty++) {
     const layout = ctx.buildTrackLayout(track, difficulty);
+    if (difficulty === 5) hardLayout = layout;
     ctx.trackLayout = layout;
     assert.ok(Number.isFinite(layout.length) && layout.length > 800, `${track.id} 赛道长度异常`);
     assert.ok(layout.corners.length >= 4, `${track.id} d${difficulty} 弯角过少`);
@@ -93,6 +97,17 @@ for (const track of ctx.RACE_TRACKS) {
     }
   }
   assert.ok(hardCorners >= easyCorners, `${track.id} 高难度弯角不应少于低难度`);
+  const openGaps = [];
+  for (let i = 0; i < hardLayout.corners.length - 1; i++) {
+    const current = hardLayout.corners[i];
+    const next = hardLayout.corners[i + 1];
+    if (current.type === 'chicane' || next.type === 'chicane') continue;
+    openGaps.push(next.start - (current.start + current.total));
+  }
+  if (openGaps.length >= 3) {
+    const averageGap = openGaps.reduce((sum, gap) => sum + gap, 0) / openGaps.length;
+    assert.ok(averageGap > 70, `${track.id} 普通弯间直道过短：${averageGap.toFixed(1)}m`);
+  }
   hardestCornerCount = Math.max(hardestCornerCount, hardCorners);
 }
 assert.ok(hardestCornerCount >= 10, '最高难度应有密集直角/回头弯');
