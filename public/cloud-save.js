@@ -288,10 +288,56 @@
     return completion;
   }
 
-  async function resolveConflict(game, choice) {
+  function diffConflict(game) {
+    const m = meta(game);
+    const conflict = m.conflict;
+    if (!conflict || !window.QiluSaveMerge) return [];
+    return window.QiluSaveMerge.diffData(conflict.localData || {}, conflict.serverSave?.data || {});
+  }
+
+  async function resolveMerged(game, mergedData) {
     const m = meta(game);
     const conflict = m.conflict;
     if (!conflict) return { ok: false, error: '没有待处理冲突' };
+    if (!mergedData || typeof mergedData !== 'object' || Array.isArray(mergedData)) {
+      return { ok: false, error: '合并结果必须是对象' };
+    }
+    m.data = mergedData;
+    m.conflict = null;
+    m.dirty = false;
+    const baseRevision = Number(conflict.serverSave?.revision || m.serverRevision || 0);
+    let saved = null;
+    try {
+      saved = await putCloud(game, mergedData, m.schemaVersion || conflict.serverSave?.version || 1, baseRevision);
+    } catch (error) {
+      if (error.code === 'SAVE_REVISION_CONFLICT') {
+        m.conflict = {
+          localData: mergedData,
+          localUpdatedAt: new Date().toISOString(),
+          serverSave: error.serverSave
+        };
+        window.dispatchEvent(new CustomEvent('qilu-save-conflict', { detail: { game, ...m.conflict } }));
+        return { ok: false, conflict: true, serverSave: error.serverSave };
+      }
+      throw error;
+    }
+    m.serverRevision = Number(saved?.revision || baseRevision + 1);
+    writeLocal(game, {
+      data: mergedData,
+      version: saved?.version || m.schemaVersion || 1,
+      revision: m.serverRevision,
+      updatedAt: saved?.updatedAt || new Date().toISOString()
+    });
+    try { localStorage.removeItem(`${localKey(game)}:conflict`); } catch (_) { /* ignore */ }
+    window.dispatchEvent(new CustomEvent('qilu-save-resolved', { detail: { game, choice: 'merge', save: saved } }));
+    return { ok: true, choice: 'merge', data: mergedData, save: saved };
+  }
+
+  async function resolveConflict(game, choice, options = {}) {
+    const m = meta(game);
+    const conflict = m.conflict;
+    if (!conflict) return { ok: false, error: '没有待处理冲突' };
+    if (choice === 'merge') return resolveMerged(game, options.data);
     if (choice === 'server') {
       const serverSave = conflict.serverSave;
       const data = serverSave?.data || null;
@@ -344,5 +390,5 @@
     }
   });
 
-  window.QiluCloudSave = { me, load, save, flush, resolveConflict, getConflict, readLocal, writeLocal };
+  window.QiluCloudSave = { me, load, save, flush, resolveConflict, getConflict, diffConflict, readLocal, writeLocal };
 })();

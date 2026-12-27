@@ -121,7 +121,7 @@ async function runHttpTests() {
   await test('v3 健康检查与错误上报', async () => {
     const health = await api('/api/health');
     assert.strictEqual(health.status, 200);
-    assert.strictEqual(health.data.version, '3.0.0');
+    assert.strictEqual(health.data.version, '3.1.0');
     const err = await api('/api/client-errors', {
       method: 'POST',
       body: JSON.stringify({ message: 'v3 test error', gameKey: 'unit-test', stack: 'x' })
@@ -195,6 +195,95 @@ async function runHttpTests() {
       body: JSON.stringify({ claimId: 'a' })
     });
     assert.strictEqual(res.status, 400);
+  });
+
+  await test('v3.1 服务端钱包、幂等奖励和余额拦截', async () => {
+    const wallet0 = await api('/api/economy/wallet', { headers: { Cookie: cookie } });
+    assert.strictEqual(wallet0.status, 200);
+    assert.strictEqual(wallet0.data.wallet.coins, 0);
+
+    const daily1 = await api('/api/economy/claim', {
+      method: 'POST',
+      headers: { Cookie: cookie },
+      body: JSON.stringify({ source: 'daily-login' })
+    });
+    assert.strictEqual(daily1.status, 201, JSON.stringify(daily1.data));
+    assert.strictEqual(daily1.data.wallet.coins, 100);
+
+    const daily2 = await api('/api/economy/claim', {
+      method: 'POST',
+      headers: { Cookie: cookie },
+      body: JSON.stringify({ source: 'daily-login' })
+    });
+    assert.strictEqual(daily2.status, 200);
+    assert.strictEqual(daily2.data.duplicate, true);
+    assert.strictEqual(daily2.data.wallet.coins, 100);
+
+    const buy = await api('/api/economy/purchase', {
+      method: 'POST',
+      headers: { Cookie: cookie },
+      body: JSON.stringify({ itemId: 'fps-skin-ember', purchaseId: `purchase-${Date.now()}` })
+    });
+    assert.strictEqual(buy.status, 409);
+    assert.strictEqual(buy.data.code, 'WALLET_TX_REJECTED');
+  });
+
+  await test('v3.1 FPS 权威房间结算后才能领取胜利金币', async () => {
+    const created = await api('/api/fps/rooms', {
+      method: 'POST',
+      headers: { Cookie: cookie },
+      body: JSON.stringify({ mode: 'tdm', name: 'Host' })
+    });
+    assert.strictEqual(created.status, 201, JSON.stringify(created.data));
+    const code = created.data.room.code;
+    const hostId = created.data.room.hostId;
+
+    const join = await api(`/api/fps/rooms/${code}/join`, {
+      method: 'POST',
+      body: JSON.stringify({ playerId: 'guest-v31-001', name: 'Guest' })
+    });
+    assert.strictEqual(join.status, 200);
+
+    const start = await api(`/api/fps/rooms/${code}/start`, {
+      method: 'POST',
+      headers: { Cookie: cookie },
+      body: JSON.stringify({ playerId: hostId })
+    });
+    assert.strictEqual(start.status, 200);
+
+    const input = await api(`/api/fps/rooms/${code}/input`, {
+      method: 'POST',
+      headers: { Cookie: cookie },
+      body: JSON.stringify({ seq: 1, dt: 0.05, vx: 0, vz: 1, yaw: Math.PI / 2 })
+    });
+    assert.strictEqual(input.status, 200);
+    assert.ok(input.data.room.players.find(p => p.playerId === hostId).z > 10);
+
+    const finish = await api(`/api/fps/rooms/${code}/finish`, {
+      method: 'POST',
+      headers: { Cookie: cookie },
+      body: JSON.stringify({ playerId: hostId })
+    });
+    assert.strictEqual(finish.status, 200);
+    assert.strictEqual(finish.data.room.status, 'finished');
+    const matchId = finish.data.room.matchId;
+
+    const win1 = await api('/api/economy/claim', {
+      method: 'POST',
+      headers: { Cookie: cookie },
+      body: JSON.stringify({ source: 'fps-match-win', matchId })
+    });
+    assert.strictEqual(win1.status, 201, JSON.stringify(win1.data));
+    assert.strictEqual(win1.data.wallet.coins, 300);
+
+    const win2 = await api('/api/economy/claim', {
+      method: 'POST',
+      headers: { Cookie: cookie },
+      body: JSON.stringify({ source: 'fps-match-win', matchId })
+    });
+    assert.strictEqual(win2.status, 200);
+    assert.strictEqual(win2.data.duplicate, true);
+    assert.strictEqual(win2.data.wallet.coins, 300);
   });
 }
 

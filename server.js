@@ -28,9 +28,11 @@ const {
 const { Verifier, clampInt } = require('./lib/verify');
 const { RoomHub } = require('./lib/rooms');
 const { Matchmaker } = require('./lib/matchmaking');
+const { FpsHub } = require('./lib/fps-hub');
+const { REWARDS, SHOP_ITEMS, rewardForKey, shopItem, buildRewardClaimId } = require('./lib/economy');
 const { settleXiangqiRoom } = require('./lib/rating-service');
 const { BackupManager } = require('./lib/backup');
-const { createLimiters, clientIp } = require('./lib/ratelimit');
+const { createLimiters, clientIp, TokenBucket } = require('./lib/ratelimit');
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -40,14 +42,16 @@ const MAX_BODY = Number(process.env.MAX_BODY || 1.5 * 1024 * 1024);
 const ADMIN_TOKEN = String(process.env.ADMIN_TOKEN || '').trim();
 const ALLOWED_ORIGIN = process.env.CORS_ORIGIN || '';
 const ALLOW_REGISTRATION = String(process.env.ALLOW_REGISTRATION || '1') !== '0';
-const VERSION = '3.0.0';
+const VERSION = '3.1.0';
 
 const store = new Store(null);
 const auth = new Auth(store, { allowRegistration: ALLOW_REGISTRATION });
 const verifier = new Verifier(store);
 const rooms = new RoomHub();
 const matchmaker = new Matchmaker(rooms);
+const fpsHub = new FpsHub();
 const limiter = createLimiters();
+const fpsInputLimiter = new TokenBucket(160, 40);
 let backup = null;
 
 /* ------------------------------ 小工具 ------------------------------ */
@@ -189,11 +193,15 @@ function acceptsGzip(req) {
   return /\bgzip\b/.test(req.headers['accept-encoding'] || '');
 }
 
-const ACCOUNT_WIDGET_TAG = '<script src="/account-widget.js?v=3.0.0" defer></script>';
-const CLOUD_SAVE_TAG = '<script src="/cloud-save.js?v=3.0.0" defer></script>';
-const ERROR_REPORT_TAG = '<script src="/error-report.js?v=3.0.0" defer></script>';
-const REWARD_LEDGER_TAG = '<script src="/reward-ledger.js?v=3.0.0" defer></script>';
-const HOME_AUTH_TAG = '<script src="/home-auth.js?v=3.0.0" defer></script>';
+const ACCOUNT_WIDGET_TAG = '<script src="/account-widget.js?v=3.1.0" defer></script>';
+const SAVE_MERGE_TAG = '<script src="/save-merge.js?v=3.1.0" defer></script>';
+const CLOUD_SAVE_TAG = '<script src="/cloud-save.js?v=3.1.0" defer></script>';
+const SAVE_CONFLICT_UI_TAG = '<script src="/save-conflict-ui.js?v=3.1.0" defer></script>';
+const ERROR_REPORT_TAG = '<script src="/error-report.js?v=3.1.0" defer></script>';
+const REWARD_LEDGER_TAG = '<script src="/reward-ledger.js?v=3.1.0" defer></script>';
+const ECONOMY_TAG = '<script src="/economy-client.js?v=3.1.0" defer></script>';
+const FPS_NET_TAG = '<script src="/fps-net.js?v=3.1.0" defer></script>';
+const HOME_AUTH_TAG = '<script src="/home-auth.js?v=3.1.0" defer></script>';
 
 function injectionTagsFor(filePath) {
   const tags = [];
@@ -205,15 +213,25 @@ function injectionTagsFor(filePath) {
     return tags;
   }
   if (/(?:^|[\\/])login\.html?$/i.test(filePath)) return tags;
-  tags.push(ACCOUNT_WIDGET_TAG, CLOUD_SAVE_TAG, REWARD_LEDGER_TAG);
+  tags.push(
+    ACCOUNT_WIDGET_TAG,
+    SAVE_MERGE_TAG,
+    CLOUD_SAVE_TAG,
+    SAVE_CONFLICT_UI_TAG,
+    REWARD_LEDGER_TAG,
+    ECONOMY_TAG
+  );
+  if (/(?:^|[\\/])(?:squad-ops|squad-3d)\.html?$/i.test(filePath)) {
+    tags.push(FPS_NET_TAG);
+  }
   if (/(?:^|[\\/])apps[\\/]apex-dusk\.html$/i.test(filePath)) {
     tags.push('<link rel="stylesheet" href="/apex-race.css?v=2.11.0">', '<script src="/apex-race.js?v=2.11.0" defer></script>');
   }
   if (/(?:^|[\\/])lab\.html$/i.test(filePath)) {
     tags.push(
-      '<link rel="stylesheet" href="/lab.css?v=3.0.0">',
-      '<script src="/lab-sim.js?v=3.0.0" defer></script>',
-      '<script src="/lab.js?v=3.0.0" defer></script>'
+      '<link rel="stylesheet" href="/lab.css?v=3.1.0">',
+      '<script src="/lab-sim.js?v=3.1.0" defer></script>',
+      '<script src="/lab.js?v=3.1.0" defer></script>'
     );
   }
   if (/(?:^|[\\/])(?:chess|xiangqi)\.html?$/i.test(filePath)) {
@@ -364,6 +382,7 @@ async function handle(req, res) {
       stats,
       rooms: rooms.stats(),
       matchmaking: matchmaker.stats(),
+      fps: fpsHub.stats(),
       backup: backup ? backup.lastSnapshot : null
     });
   }
@@ -594,6 +613,205 @@ async function handle(req, res) {
       ip
     });
     return sendJson(req, res, 202, { ok: true });
+  }
+
+  // ---------- v3.1 服务端权威经济 ----------
+  if (pathname === '/api/economy/wallet' && method === 'GET') {
+    const identity = await auth.authenticate(req, { touch: false });
+    if (identity.kind !== 'user') return sendJson(req, res, 401, { ok: false, error: '请先登录' });
+    const wallet = await store.getWallet(identity.user.user_id);
+    return sendJson(req, res, 200, { ok: true, user: publicUser(identity.user), wallet });
+  }
+
+  if (pathname === '/api/economy/transactions' && method === 'GET') {
+    const identity = await auth.authenticate(req, { touch: false });
+    if (identity.kind !== 'user') return sendJson(req, res, 401, { ok: false, error: '请先登录' });
+    const limit = clampInt(url.searchParams.get('limit'), 1, 100, 30);
+    const transactions = await store.listWalletTransactions(identity.user.user_id, limit);
+    return sendJson(req, res, 200, { ok: true, transactions });
+  }
+
+  if (pathname === '/api/economy/claim' && method === 'POST') {
+    const identity = await auth.authenticate(req, { touch: false });
+    if (identity.kind !== 'user') return sendJson(req, res, 401, { ok: false, error: '请先登录' });
+    if (!limiter.post.take(`eco-claim:${identity.user.user_id}`)) return tooMany(res, req);
+    const body = await readJson(req);
+    const source = String(body.source || '').toLowerCase();
+    const rule = rewardForKey(source);
+    if (!rule) return sendJson(req, res, 400, { ok: false, error: '不支持的奖励来源' });
+
+    const pid = identity.player.player_id;
+    let matchId = body.matchId ? String(body.matchId).slice(0, 120) : '';
+    let evidence = null;
+
+    if (rule.window === 'match') {
+      if (!matchId) return sendJson(req, res, 400, { ok: false, error: '缺少对局凭证 matchId' });
+      if (source.startsWith('fps-')) {
+        evidence = fpsHub.getResult(matchId);
+        if (!evidence) {
+          const stored = await store.getFpsMatch(matchId);
+          evidence = stored ? stored.summary : null;
+        }
+        if (!evidence || !Array.isArray(evidence.ranking)) {
+          return sendJson(req, res, 404, { ok: false, error: '未找到服务端确认的 FPS 对局' });
+        }
+        const row = evidence.ranking.find(p => p.playerId === pid);
+        if (!row) return sendJson(req, res, 403, { ok: false, error: '你未参与该对局' });
+        if (source === 'fps-match-win' && evidence.winnerId !== pid) {
+          return sendJson(req, res, 409, { ok: false, error: '仅获胜玩家可领取胜利奖励' });
+        }
+        if (source === 'fps-range-complete' && evidence.mode !== 'range') {
+          return sendJson(req, res, 409, { ok: false, error: '该凭证不是靶场结算' });
+        }
+      } else if (source === 'chess-win') {
+        const match = await store.getMatch(matchId);
+        if (!match || match.player_id !== pid || match.result !== 'win' || !match.verified) {
+          return sendJson(req, res, 409, { ok: false, error: '未找到经服务端验证的获胜对局' });
+        }
+        evidence = { matchId, verified: true };
+      } else {
+        return sendJson(req, res, 400, { ok: false, error: '该奖励来源尚未接入服务端凭证' });
+      }
+    }
+
+    const claimId = buildRewardClaimId(source, {
+      userId: identity.user.user_id,
+      matchId,
+      date: new Date()
+    });
+    if (!claimId) return sendJson(req, res, 400, { ok: false, error: '奖励幂等键生成失败' });
+
+    try {
+      const result = await store.applyWalletTransaction(identity.user.user_id, {
+        delta: rule.coins,
+        reason: rule.reason,
+        idempotencyKey: claimId,
+        meta: { source, matchId: matchId || null, evidence, clientPayload: body.payload || null }
+      });
+      return sendJson(req, res, result.duplicate ? 200 : 201, {
+        ok: true,
+        duplicate: result.duplicate,
+        wallet: result.wallet,
+        transaction: result.transaction,
+        reward: rule
+      });
+    } catch (error) {
+      return sendJson(req, res, error.statusCode || 500, { ok: false, code: error.code, error: error.message });
+    }
+  }
+
+  if (pathname === '/api/economy/purchase' && method === 'POST') {
+    const identity = await auth.authenticate(req, { touch: false });
+    if (identity.kind !== 'user') return sendJson(req, res, 401, { ok: false, error: '请先登录' });
+    if (!limiter.post.take(`eco-buy:${identity.user.user_id}`)) return tooMany(res, req);
+    const body = await readJson(req);
+    const item = shopItem(body.itemId);
+    if (!item) return sendJson(req, res, 404, { ok: false, error: '商品不存在' });
+    const purchaseId = String(body.purchaseId || '').trim();
+    if (!/^[a-z0-9:._-]{8,160}$/i.test(purchaseId)) {
+      return sendJson(req, res, 400, { ok: false, error: 'purchaseId 必须是 8–160 位合法幂等键' });
+    }
+    try {
+      const result = await store.applyWalletTransaction(identity.user.user_id, {
+        delta: -item.price,
+        reason: `purchase:${body.itemId.toLowerCase()}`,
+        idempotencyKey: `buy:${identity.user.user_id}:${body.itemId.toLowerCase()}:${purchaseId}`,
+        meta: { itemId: body.itemId.toLowerCase(), item, purchaseId }
+      });
+      return sendJson(req, res, result.duplicate ? 200 : 201, {
+        ok: true,
+        duplicate: result.duplicate,
+        wallet: result.wallet,
+        transaction: result.transaction,
+        item
+      });
+    } catch (error) {
+      return sendJson(req, res, error.statusCode || 500, { ok: false, code: error.code, error: error.message });
+    }
+  }
+
+  if (pathname === '/api/economy/catalog' && method === 'GET') {
+    return sendJson(req, res, 200, { ok: true, rewards: REWARDS, items: SHOP_ITEMS });
+  }
+
+  // ---------- v3.1 服务端权威 FPS 房间 ----------
+  async function fpsPid(req, body = {}) {
+    const identity = await auth.authenticate(req, { touch: false });
+    if (identity.kind === 'user' && identity.player) {
+      return { identity, pid: identity.player.player_id, name: identity.player.name };
+    }
+    return {
+      identity,
+      pid: String(body.playerId || '').replace(/[^a-zA-Z0-9_:-]{3,80}/g, '').slice(0, 80),
+      name: String(body.name || '游客').slice(0, 32)
+    };
+  }
+
+  if (pathname === '/api/fps/rooms' && method === 'POST') {
+    const body = await readJson(req);
+    const { pid, name } = await fpsPid(req, body);
+    if (!pid) return sendJson(req, res, 401, { ok: false, error: '缺少玩家身份' });
+    if (!limiter.post.take(`fps-create:${pid}`)) return tooMany(res, req);
+    const room = fpsHub.createRoom({ hostId: pid, name, mode: body.mode });
+    return sendJson(req, res, 201, { ok: true, room: fpsHub.snapshot(room.code, pid) });
+  }
+
+  const fpsAction = pathname.match(/^\/api\/fps\/rooms\/([A-Z0-9]{4,10})\/(join|start|leave|input|shot|respawn|finish)$/i);
+  if (fpsAction && method === 'POST') {
+    const code = fpsAction[1].toUpperCase();
+    const action = fpsAction[2].toLowerCase();
+    const body = await readJson(req);
+    const { pid, name } = await fpsPid(req, body);
+    if (!pid) return sendJson(req, res, 401, { ok: false, error: '缺少玩家身份' });
+
+    if ((action === 'input' || action === 'shot') && !fpsInputLimiter.take(`fps:${pid}`).ok) {
+      return tooMany(res, req, 1000);
+    }
+
+    try {
+      let result;
+      if (action === 'join') {
+        const joined = fpsHub.join(code, { playerId: pid, name });
+        result = { room: fpsHub.snapshot(code, pid) };
+      } else if (action === 'start') {
+        fpsHub.start(code, pid);
+        result = { room: fpsHub.snapshot(code, pid) };
+      } else if (action === 'leave') {
+        fpsHub.leave(code, pid);
+        result = { ok: true };
+      } else if (action === 'input') {
+        result = fpsHub.input(code, pid, body);
+        result.room = fpsHub.snapshot(code, pid);
+      } else if (action === 'shot') {
+        result = fpsHub.shot(code, pid, body);
+        result.room = fpsHub.snapshot(code, pid);
+      } else if (action === 'respawn') {
+        result = fpsHub.respawn(code, pid);
+        result.room = fpsHub.snapshot(code, pid);
+      } else if (action === 'finish') {
+        const room = fpsHub.finish(code, pid, { reason: body.reason || 'host-stop' });
+        if (room.result) await store.recordFpsMatch(room.result).catch(() => {});
+        result = { room: fpsHub.snapshot(code, pid) };
+      }
+      return sendJson(req, res, 200, { ok: true, ...result });
+    } catch (error) {
+      return sendJson(req, res, error.statusCode || 400, { ok: false, code: error.code, error: error.message });
+    }
+  }
+
+  const fpsState = pathname.match(/^\/api\/fps\/rooms\/([A-Z0-9]{4,10})$/i);
+  if (fpsState && method === 'GET') {
+    const code = fpsState[1].toUpperCase();
+    const identity = await auth.authenticate(req, { touch: false });
+    const pid = identity.kind === 'user' && identity.player
+      ? identity.player.player_id
+      : String(url.searchParams.get('playerId') || '').replace(/[^a-zA-Z0-9_:-]{3,80}/g, '');
+    try {
+      const room = fpsHub.snapshot(code, pid, Number(url.searchParams.get('cursor') || 0));
+      return sendJson(req, res, 200, { ok: true, ...room });
+    } catch (error) {
+      return sendJson(req, res, error.statusCode || 404, { ok: false, code: error.code, error: error.message });
+    }
   }
 
   // ---------- 玩家 ----------

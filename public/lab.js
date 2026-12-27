@@ -244,7 +244,11 @@
   const chem = {
     doses: {}, temp: 24, heating: false, bubbles: 0, color: null, logCount: 0, gasProduct: ''
   };
-  let vessel = Sim ? Sim.createVessel({ label: '主烧杯' }) : null;
+  let vessel = Sim ? Sim.createVessel({ id: 'source', label: '气体发生瓶', capacityMl: 500 }) : null;
+  let pipeNetwork = null;
+  let receiverVessel = null;
+  let gasPipeEdgeId = '';
+  let liquidPipeEdgeId = '';
   function updateVesselPanel() {
     if (!Sim || !vessel) return;
     const set = (id, text) => { const el = $(id); if (el) el.textContent = text; };
@@ -259,6 +263,78 @@
       btn.textContent = vessel.bagConnected ? '断开气囊' : '连接气囊';
     }
   }
+  function setPipeStatus(text) {
+    const el = $('#pipeStatus');
+    if (el) el.textContent = text;
+  }
+
+  function ensurePipeNetwork(kind) {
+    if (!Sim || !vessel) return null;
+    if (!pipeNetwork) {
+      pipeNetwork = Sim.createNetwork({ id: 'lab-bench-network' });
+      Sim.addNode(pipeNetwork, vessel, 'source');
+    } else {
+      pipeNetwork.nodes.source = vessel;
+    }
+    if (!receiverVessel) {
+      receiverVessel = Sim.createVessel({ id: 'receiver', label: '收集/检验瓶', capacityMl: 500 });
+      Sim.addDose(receiverVessel, 'limewater', 2);
+      Sim.addNode(pipeNetwork, receiverVessel, 'receiver');
+    }
+    if (kind === 'gas' && !gasPipeEdgeId) {
+      const edge = Sim.connectPipe(pipeNetwork, 'source', 'receiver', 'gas');
+      gasPipeEdgeId = edge.edge?.id || '';
+    }
+    if (kind === 'fluid' && !liquidPipeEdgeId) {
+      const edge = Sim.connectPipe(pipeNetwork, 'source', 'receiver', 'fluid');
+      liquidPipeEdgeId = edge.edge?.id || '';
+    }
+    return pipeNetwork;
+  }
+
+  function pipeGasToReceiver() {
+    if (!Sim || !vessel) return;
+    runQuantReaction();
+    const net = ensurePipeNetwork('gas');
+    if (!net) return;
+    const before = Sim.networkTotals(net);
+    const moved = Sim.transferGas(net, 'source', 'receiver');
+    if (!moved.ok) {
+      setPipeStatus(moved.error || '气体转移失败');
+      return toast(moved.error || '没有可转移气体');
+    }
+    const precipBefore = Number(receiverVessel.precipitateMmol) || 0;
+    Sim.react(receiverVessel);
+    const after = Sim.networkTotals(net);
+    const gasDelta = Math.abs(Sim.conservationDelta(before, after).gasMl);
+    const precip = Math.max(0, (Number(receiverVessel.precipitateMmol) || 0) - precipBefore);
+    addLog(`导管转移 ${moved.volumeMl.toFixed(1)} mL 气体；气体总量守恒误差 ${gasDelta.toFixed(3)} mL。${precip > 0 ? '收集瓶中石灰水变浑浊。' : ''}`, precip > 0 ? 'good' : '');
+    if (precip > 0) {
+      chem.bubbles = Math.max(chem.bubbles, 14);
+      spawnBubbles?.(18);
+      gainXP('chem-pipe-co2', 160, '完成导管集气与检验');
+    }
+    setPipeStatus(`气路已连接：转移 ${moved.volumeMl.toFixed(1)} mL，收集瓶气体 ${receiverVessel.gasMl.toFixed(0)} mL，沉淀 ${receiverVessel.precipitateMmol.toFixed(2)} mmol。`);
+    updateVesselPanel();
+  }
+
+  function pipeLiquidToReceiver() {
+    if (!Sim || !vessel) return;
+    const net = ensurePipeNetwork('fluid');
+    if (!net) return;
+    const before = Sim.networkTotals(net);
+    const moved = Sim.transferLiquid(net, 'source', 'receiver', { fraction: 0.5 });
+    if (!moved.ok) {
+      setPipeStatus(moved.error || '液体转移失败');
+      return toast(moved.error || '没有可转移液体');
+    }
+    const after = Sim.networkTotals(net);
+    const delta = Sim.conservationDelta(before, after);
+    addLog(`液路转移 ${moved.volumeMl.toFixed(1)} mL；体积变化 ${delta.liquidMl.toFixed(3)} mL，溶质按比例同步转移。`, 'good');
+    setPipeStatus(`液路已连接：转移 ${moved.volumeMl.toFixed(1)} mL，源瓶 ${vessel.liquidMl.toFixed(0)} mL，收集瓶 ${receiverVessel.liquidMl.toFixed(0)} mL。`);
+    updateVesselPanel();
+  }
+
   function runQuantReaction() {
     if (!Sim || !vessel) return;
     const result = Sim.react(vessel, { heat: chem.heating, catalyst: dose('mno2') > 0 });
@@ -468,7 +544,12 @@
   function emptyBeaker() {
     chem.doses = {}; chem.temp = 24; chem.heating = false; chem.bubbles = 0; chem.color = null; chem.logCount = 0; chem.gasProduct = '';
     if (Sim) {
-      vessel = Sim.createVessel({ label: '主烧杯' });
+      vessel = Sim.createVessel({ id: 'source', label: '气体发生瓶', capacityMl: 500 });
+      pipeNetwork = null;
+      receiverVessel = null;
+      gasPipeEdgeId = '';
+      liquidPipeEdgeId = '';
+      setPipeStatus('管路：已清空。可连接气囊、导管收集瓶或建立液路。');
       updateVesselPanel();
       const report = $('#simReport');
       if (report) { report.textContent = ''; report.classList.add('hidden'); }
@@ -1111,6 +1192,15 @@
       }
       updateVesselPanel();
     });
+    $('#connectPipeBtn')?.addEventListener('click', () => {
+      if (!Sim || !vessel) return;
+      ensurePipeNetwork('gas');
+      addLog('已用导管连接气体发生瓶与收集/检验瓶；可先反应产气，再点击“经导管导气”。', '');
+      setPipeStatus('气路导管和石灰水收集瓶已连接，阀门打开。');
+      updateVesselPanel();
+    });
+    $('#transferGasBtn')?.addEventListener('click', pipeGasToReceiver);
+    $('#transferLiquidBtn')?.addEventListener('click', pipeLiquidToReceiver);
     $('#reportBtn')?.addEventListener('click', () => {
       if (!Sim || !vessel) return;
       const report = $('#simReport');

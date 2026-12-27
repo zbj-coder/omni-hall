@@ -112,6 +112,7 @@
       schemaVersion: SCHEMA_VERSION,
       id: options.id || `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       label: options.label || '反应容器',
+      capacityMl: Number(options.capacityMl) || null,
       liquidMl: 0,
       solidMmol: 0,
       gasMl: 0,
@@ -357,6 +358,254 @@
     };
   }
 
+  /* -------------------- v3.1 多仪器管路与转移守恒 -------------------- */
+
+  function createNetwork(options = {}) {
+    return {
+      id: options.id || `net-${Date.now().toString(36)}`,
+      nodes: {},
+      edges: [],
+      createdAt: new Date().toISOString()
+    };
+  }
+
+  function createGasBag(id = null, capacityMl = 2000) {
+    return {
+      id: id || `bag-${Math.random().toString(36).slice(2, 8)}`,
+      type: 'bag',
+      label: '集气气囊',
+      capacityMl,
+      bagGasMl: 0,
+      gases: {},
+      events: []
+    };
+  }
+
+  function addNode(network, node, id = null) {
+    if (!network || !node) throw new Error('缺少网络或仪器');
+    const nodeId = id || node.id;
+    if (!nodeId) throw new Error('仪器缺少 id');
+    node.id = nodeId;
+    if (!node.type) node.type = 'vessel';
+    network.nodes[nodeId] = node;
+    return node;
+  }
+
+  function connectPipe(network, fromId, toId, kind = 'fluid', options = {}) {
+    if (!network?.nodes[fromId] || !network.nodes[toId]) {
+      return { ok: false, error: '管路两端仪器不存在' };
+    }
+    if (fromId === toId) return { ok: false, error: '不能连接仪器自身' };
+    const edge = {
+      id: options.id || `pipe-${network.edges.length + 1}-${Math.random().toString(36).slice(2, 6)}`,
+      from: fromId,
+      to: toId,
+      // fluid=液路，gas=气路，wire/control 仅记录连接不参与物料转移。
+      kind: ['fluid', 'gas', 'control'].includes(kind) ? kind : 'fluid',
+      open: options.open !== false,
+      pump: !!options.pump,
+      tubeMl: Math.max(0, Number(options.tubeMl) || 0)
+    };
+    network.edges.push(edge);
+    return { ok: true, edge };
+  }
+
+  function setValve(network, edgeId, open) {
+    const edge = network?.edges.find(e => e.id === edgeId);
+    if (!edge) return { ok: false, error: '管路不存在' };
+    edge.open = !!open;
+    return { ok: true, edge };
+  }
+
+  function findPipePath(network, fromId, toId, kind) {
+    if (!network?.nodes[fromId] || !network.nodes[toId]) return null;
+    if (fromId === toId) return [];
+    const queue = [[fromId, []]];
+    const visited = new Set([fromId]);
+    while (queue.length) {
+      const [current, path] = queue.shift();
+      for (const edge of network.edges) {
+        if (!edge.open || edge.kind !== kind) continue;
+        let next = null;
+        if (edge.from === current) next = edge.to;
+        else if (edge.to === current) next = edge.from; // 教学管路默认允许双向；阀门可关闭。
+        if (!next || visited.has(next)) continue;
+        const nextPath = [...path, edge];
+        if (next === toId) return nextPath;
+        visited.add(next);
+        queue.push([next, nextPath]);
+      }
+    }
+    return null;
+  }
+
+  function nodeLiquid(node) {
+    return node && node.type !== 'bag' ? Math.max(0, Number(node.liquidMl) || 0) : 0;
+  }
+
+  function nodeGasVolume(node) {
+    if (!node) return 0;
+    if (node.type === 'bag') return Math.max(0, Number(node.bagGasMl) || 0);
+    return Math.max(0, (Number(node.gasMl) || 0) + (Number(node.bagGasMl) || 0));
+  }
+
+  function addGasToNode(node, volumeMl, composition = {}) {
+    if (node.type === 'bag') {
+      node.bagGasMl = Math.max(0, (node.bagGasMl || 0) + volumeMl);
+    } else {
+      node.gasMl = Math.max(0, (node.gasMl || 0) + volumeMl);
+    }
+    node.gases = node.gases || {};
+    for (const [gas, mmol] of Object.entries(composition)) {
+      node.gases[gas] = Math.max(0, (node.gases[gas] || 0) + mmol);
+    }
+  }
+
+  function removeGasFromNode(node, volumeMl, gasId = null, fromBag = false) {
+    const total = gasId
+      ? (node.gases?.[gasId] || 0) * MOLAR_GAS_ML_PER_MMOL
+      : nodeGasVolume(node);
+    const volume = Math.max(0, Math.min(volumeMl, total));
+    if (volume <= 0) return { volumeMl: 0, composition: {} };
+
+    const composition = {};
+    const gasMmolTotal = gasId
+      ? volume / MOLAR_GAS_ML_PER_MMOL
+      : volume / MOLAR_GAS_ML_PER_MMOL;
+    if (gasId) {
+      composition[gasId] = gasMmolTotal;
+      node.gases[gasId] = Math.max(0, (node.gases[gasId] || 0) - gasMmolTotal);
+    } else {
+      const currentMmol = Object.values(node.gases || {}).reduce((sum, n) => sum + Math.max(0, n), 0);
+      for (const [id, amount] of Object.entries(node.gases || {})) {
+        const moved = currentMmol > 0 ? amount * gasMmolTotal / currentMmol : 0;
+        composition[id] = moved;
+        node.gases[id] = Math.max(0, amount - moved);
+      }
+    }
+
+    if (node.type === 'bag' || fromBag) {
+      node.bagGasMl = Math.max(0, (node.bagGasMl || 0) - volume);
+    } else if (node.type === 'vessel' && node.bagConnected && (node.gasMl || 0) <= 0.001) {
+      // 已把气囊作为外连气源时，优先扣减气囊体积。
+      node.bagGasMl = Math.max(0, (node.bagGasMl || 0) - volume);
+    } else {
+      node.gasMl = Math.max(0, (node.gasMl || 0) - volume);
+    }
+    return { volumeMl: volume, composition };
+  }
+
+  function transferLiquid(network, fromId, toId, options = {}) {
+    const source = network?.nodes?.[fromId];
+    const target = network?.nodes?.[toId];
+    if (!source || !target) return { ok: false, error: '缺少源仪器或目标仪器' };
+    if (source.type === 'bag' || target.type === 'bag') return { ok: false, error: '气囊不能转移液体' };
+    const path = findPipePath(network, fromId, toId, 'fluid');
+    if (!path) return { ok: false, error: '没有连通且打开的液路导管' };
+
+    const available = nodeLiquid(source);
+    const requested = options.ml !== undefined
+      ? Number(options.ml)
+      : available * Math.max(0, Math.min(1, options.fraction ?? 1));
+    let volume = Math.max(0, Math.min(requested, available));
+    if (options.capacityMl !== undefined) {
+      volume = Math.min(volume, Math.max(0, Number(options.capacityMl) - nodeLiquid(target)));
+    }
+    if (volume <= 0.001) return { ok: false, error: '没有可转移液体或目标已满', volumeMl: 0 };
+
+    const ratio = volume / available;
+    const oldTargetVolume = nodeLiquid(target);
+    target.liquidMl = oldTargetVolume + volume;
+    source.liquidMl = available - volume;
+    target.species = target.species || {};
+    source.species = source.species || {};
+    for (const [id, amount] of Object.entries(source.species)) {
+      const moved = amount * ratio;
+      target.species[id] = (target.species[id] || 0) + moved;
+      source.species[id] = Math.max(0, amount - moved);
+    }
+    if (oldTargetVolume + volume > 0) {
+      target.temperatureC = (target.temperatureC * oldTargetVolume + source.temperatureC * volume) / (oldTargetVolume + volume);
+    }
+    addEvent(source, 'pipe-transfer', `经液路转移 ${volume.toFixed(1)} mL 至 ${target.label || toId}。`);
+    addEvent(target, 'pipe-transfer', `经液路接收 ${volume.toFixed(1)} mL 来自 ${source.label || fromId}。`);
+    recomputePh(source); recomputePh(target);
+    return { ok: true, volumeMl: volume, path: path.map(e => e.id), source: snapshot(source), target: snapshot(target) };
+  }
+
+  function transferGas(network, fromId, toId, options = {}) {
+    const source = network?.nodes?.[fromId];
+    const target = network?.nodes?.[toId];
+    if (!source || !target) return { ok: false, error: '缺少气源或接收仪器' };
+    if (target.type === 'vessel' && Number.isFinite(target.capacityMl)) {
+      const headspace = Math.max(0, target.capacityMl - nodeLiquid(target) - nodeGasVolume(target));
+      if (headspace <= 0.1) return { ok: false, error: '目标容器没有剩余气相容积' };
+    }
+    const path = findPipePath(network, fromId, toId, 'gas');
+    if (!path) return { ok: false, error: '没有连通且打开的气路导管' };
+
+    const available = options.gasId
+      ? (source.gases?.[options.gasId] || 0) * MOLAR_GAS_ML_PER_MMOL
+      : nodeGasVolume(source);
+    let volume = Math.max(0, Math.min(Number(options.ml) || available, available));
+    if (target.type === 'vessel' && Number.isFinite(target.capacityMl)) {
+      const headspace = Math.max(0, target.capacityMl - nodeLiquid(target) - nodeGasVolume(target));
+      volume = Math.min(volume, headspace);
+    }
+    if (volume <= 0.01) return { ok: false, error: '没有可转移气体或目标气相已满', volumeMl: 0 };
+
+    const removed = removeGasFromNode(source, volume, options.gasId || null, !!options.fromBag);
+    addGasToNode(target, removed.volumeMl, removed.composition);
+    addEvent(source, 'gas-pipe', `经气路输出 ${removed.volumeMl.toFixed(1)} mL 气体。`);
+    addEvent(target, 'gas-pipe', `经气路接收 ${removed.volumeMl.toFixed(1)} mL 气体。`);
+    if (target.type === 'vessel') recomputePh(target);
+    return {
+      ok: true,
+      volumeMl: removed.volumeMl,
+      composition: removed.composition,
+      path: path.map(e => e.id),
+      source: source.type === 'bag' ? clone(source) : snapshot(source),
+      target: target.type === 'bag' ? clone(target) : snapshot(target)
+    };
+  }
+
+  function networkTotals(network) {
+    const liquidSpecies = {};
+    const gases = {};
+    let liquidMl = 0;
+    let gasMl = 0;
+    let solidMmol = 0;
+    for (const node of Object.values(network?.nodes || {})) {
+      if (node.type !== 'bag') {
+        liquidMl += nodeLiquid(node);
+        solidMmol += Number(node.solidMmol) || 0;
+        for (const [id, n] of Object.entries(node.species || {})) {
+          liquidSpecies[id] = (liquidSpecies[id] || 0) + Math.max(0, n);
+        }
+      }
+      gasMl += nodeGasVolume(node);
+      for (const [id, n] of Object.entries(node.gases || {})) {
+        gases[id] = (gases[id] || 0) + Math.max(0, n);
+      }
+    }
+    return { liquidMl, liquidSpecies, gasMl, gases, gasMmol: Object.values(gases).reduce((a, b) => a + b, 0), solidMmol };
+  }
+
+  function conservationDelta(before, after) {
+    const species = new Set([...Object.keys(before.liquidSpecies || {}), ...Object.keys(after.liquidSpecies || {})]);
+    const gases = new Set([...Object.keys(before.gases || {}), ...Object.keys(after.gases || {})]);
+    const speciesDelta = {};
+    const gasDelta = {};
+    for (const id of species) speciesDelta[id] = (after.liquidSpecies?.[id] || 0) - (before.liquidSpecies?.[id] || 0);
+    for (const id of gases) gasDelta[id] = (after.gases?.[id] || 0) - (before.gases?.[id] || 0);
+    return {
+      liquidMl: (after.liquidMl || 0) - (before.liquidMl || 0),
+      gasMl: (after.gasMl || 0) - (before.gasMl || 0),
+      speciesDelta,
+      gasDelta
+    };
+  }
+
   function getReport(vessel) {
     if (!vessel) return '暂无容器状态。';
     const species = Object.entries(vessel.species).filter(([, n]) => n > 0.05)
@@ -409,6 +658,16 @@
     pourLiquid,
     drip,
     bubbleGas,
+    createNetwork,
+    createGasBag,
+    addNode,
+    connectPipe,
+    setValve,
+    findPipePath,
+    transferLiquid,
+    transferGas,
+    networkTotals,
+    conservationDelta,
     getReport,
     migrateProgress,
     recomputePh,
