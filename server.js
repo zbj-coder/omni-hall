@@ -40,7 +40,7 @@ const MAX_BODY = Number(process.env.MAX_BODY || 1.5 * 1024 * 1024);
 const ADMIN_TOKEN = String(process.env.ADMIN_TOKEN || '').trim();
 const ALLOWED_ORIGIN = process.env.CORS_ORIGIN || '';
 const ALLOW_REGISTRATION = String(process.env.ALLOW_REGISTRATION || '1') !== '0';
-const VERSION = '2.10.0';
+const VERSION = '2.11.0';
 
 const store = new Store(null);
 const auth = new Auth(store, { allowRegistration: ALLOW_REGISTRATION });
@@ -204,16 +204,16 @@ function injectionTagsFor(filePath) {
   if (/(?:^|[\\/])login\.html?$/i.test(filePath)) return tags;
   tags.push(ACCOUNT_WIDGET_TAG, CLOUD_SAVE_TAG);
   if (/(?:^|[\\/])apps[\\/]apex-dusk\.html$/i.test(filePath)) {
-    tags.push('<link rel="stylesheet" href="/apex-race.css?v=2.10.0">', '<script src="/apex-race.js?v=2.10.0" defer></script>');
+    tags.push('<link rel="stylesheet" href="/apex-race.css?v=2.11.0">', '<script src="/apex-race.js?v=2.11.0" defer></script>');
   }
   if (/(?:^|[\\/])lab\.html$/i.test(filePath)) {
-    tags.push('<link rel="stylesheet" href="/lab.css?v=2.10.0">', '<script src="/lab.js?v=2.10.0" defer></script>');
+    tags.push('<link rel="stylesheet" href="/lab.css?v=2.11.0">', '<script src="/lab.js?v=2.11.0" defer></script>');
   }
   if (/(?:^|[\\/])(?:chess|xiangqi)\.html?$/i.test(filePath)) {
     const reviewKey = /xiangqi/i.test(filePath) ? 'xiangqi-review' : 'chess-review';
     const reviewTitle = /xiangqi/i.test(filePath) ? '中国象棋复习' : '国际象棋复习';
     tags.push(
-      '<script src="/study-kit.js?v=2.10.0" defer></script>',
+      '<script src="/study-kit.js?v=2.11.0" defer></script>',
       `<script>window.addEventListener("DOMContentLoaded",function(){if(window.QiluStudyKit)window.QiluStudyKit.mount({gameKey:${JSON.stringify(reviewKey)},title:${JSON.stringify(reviewTitle)}});});</script>`
     );
   }

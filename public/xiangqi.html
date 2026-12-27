@@ -56,6 +56,11 @@ h2{font-size:18px;margin:4px 0 10px}.muted{color:var(--muted);font-size:13px;lin
 .lesson.active{border-color:rgba(63,107,52,.55);box-shadow:0 0 0 3px rgba(95,143,78,.12)}
 .lesson-detail{margin-top:13px;padding:14px;border-radius:16px;background:#f3ead9;border:1px solid var(--line);line-height:1.8;font-size:13px}
 .lesson-detail h3{margin:0 0 7px;font-size:15px}.lesson-detail .btn{margin-top:10px}
+.course-progress{margin:10px 0 12px}.course-progress .bar{height:10px;border-radius:999px;background:#eadcc5;overflow:hidden}.course-progress .bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--green2),var(--green));transition:width .25s}.course-progress .meta{display:flex;justify-content:space-between;gap:10px;margin-top:6px;color:var(--muted);font-size:12px;font-weight:800}
+.course-search{width:100%;border:1px solid var(--line);border-radius:13px;padding:11px 12px;font:inherit;background:#fffdf8;margin-bottom:9px}
+.stage-chips{display:flex;gap:7px;overflow-x:auto;padding:2px 1px 9px;scrollbar-width:thin}.stage-chips .chip{white-space:nowrap;flex:0 0 auto}
+.course-list{max-height:310px;overflow:auto;padding-right:3px}.lesson .lesson-top{display:flex;align-items:center;gap:8px}.lesson .num{display:inline-grid;place-items:center;width:25px;height:25px;border-radius:9px;background:#efe2cc;color:#6d5b43;font-size:11px;font-weight:950;flex:0 0 auto}.lesson.done .num{background:var(--green);color:#fff}.lesson .tick{margin-left:auto;color:var(--green);font-weight:950}.lesson .sub{margin-top:4px}.lesson .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}.lesson .tags em{font-style:normal;font-size:10px;font-weight:900;color:#765f43;background:#f1e5d1;border-radius:999px;padding:3px 7px}
+.course-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.course-detail-head .badge{flex:0 0 auto;border-radius:999px;background:var(--green);color:#fff;font-size:11px;font-weight:950;padding:5px 9px}.lesson-detail ol{margin:8px 0 0;padding-left:21px}.lesson-detail li{margin:6px 0}.lesson-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.lesson-actions .btn{margin-top:0;flex:1 1 auto}.course-more{width:100%;margin-top:9px}.course-empty{padding:18px;text-align:center;color:var(--muted);font-size:13px}
 .control-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
 .control-grid .btn{width:100%}.field{width:100%;border:1px solid var(--line);border-radius:13px;padding:11px 12px;font:inherit;background:#fffdf8;margin:7px 0}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.row .btn{flex:0 0 auto}
@@ -133,9 +138,16 @@ h2{font-size:18px;margin:4px 0 10px}.muted{color:var(--muted);font-size:13px;lin
     </div>
 
     <section class="pane active" id="pane-learn">
-      <h2>中国象棋入门</h2>
-      <p class="muted">点击课程可在真实棋盘上高亮棋子走法。先掌握棋子活动范围，再学习基本杀法。</p>
-      <div class="lesson-grid" id="lessonGrid"></div>
+      <h2>中国象棋系统课</h2>
+      <p class="muted">500 节阶梯课程：规则、杀法、残局、中局、布局、形势判断、实战复盘与进阶专题。进度自动保存在本浏览器，登录后同步到服务器。</p>
+      <div class="course-progress">
+        <div class="bar"><i id="courseBar"></i></div>
+        <div class="meta"><span id="courseCount">0 / 500 已完成</span><span id="courseCurrent">第 1 节</span></div>
+      </div>
+      <input class="course-search" id="courseSearch" type="search" placeholder="搜索：屏风马、铁门栓、残局、记谱…">
+      <div class="stage-chips" id="stageChips"></div>
+      <div class="lesson-grid course-list" id="lessonGrid"></div>
+      <button class="btn ghost course-more" id="loadMoreCourses" type="button">显示更多课程</button>
       <div class="lesson-detail" id="lessonDetail"></div>
     </section>
 
@@ -214,6 +226,7 @@ h2{font-size:18px;margin:4px 0 10px}.muted{color:var(--muted);font-size:13px;lin
 </div>
 
 <script src="/xiangqi-engine.js"></script>
+<script src="/xiangqi-courses.js?v=2.11.0"></script>
 <script>
 (function(){
   'use strict';
@@ -223,21 +236,13 @@ h2{font-size:18px;margin:4px 0 10px}.muted{color:var(--muted);font-size:13px;lin
   var state=XQ.parseFen(XQ.START_FEN);
   var moves=[];
   var selected=null, targets=[], zoneMarks=[];
-  var flipped=false, mode='local', aiBusy=false, lessonKey='intro';
+  var flipped=false, mode='local', aiBusy=false, lessonKey=1;
+  var COURSES=window.XiangqiCourses;
+  var courseFilter={stage:0,q:'',limit:30};
+  var courseProgress={done:{},currentId:1,updatedAt:null};
+  var COURSE_SAVE_KEY='xiangqi-courses';
   var online=false, room=null, evt=null, poll=null, matchWaiting=false;
   var lastPly=0;
-
-  var LESSONS=[
-    {key:'intro',title:'棋盘与九宫',short:'10 行 9 列，楚河汉界分开红黑；上下中央是九宫。',html:'红方在下方、黑方在上方。将帅只能在九宫内直走；棋盘中间的空白河道是象不能越过的边界。',zones:['palace-w','palace-b','river']},
-    {key:'k',title:'将帅',short:'九宫内每次直走一格；双方将帅不能在同一直线无遮挡照面。',focus:[9,4],html:'将帅是胜负核心。将/帅每次只能在九宫内上下或左右走一格。若双方将帅在同一列且中间没有棋子，称为“白脸将”，也不允许形成照面。'},
-    {key:'a',title:'士 / 仕',short:'九宫内斜走一格，是将帅的贴身防线。',focus:[9,3],html:'士和仕只能在九宫内沿斜线走一格，不能离开九宫。它们常用于遮挡将线、保护将帅。'},
-    {key:'b',title:'象 / 相',short:'走“田”字，不能过河；田心被塞时不能走。',focus:[9,2],html:'象/相每次斜走两格，即“田”字。若田字中心有棋子，就是“塞象眼”；象不能越过楚河汉界。'},
-    {key:'n',title:'马',short:'走“日”字；紧邻的马腿被堵住时不能走。',focus:[9,1],html:'马走日：先直走一格再斜走一格。若前进方向紧邻点有棋子，会“蹩马腿”，该方向的跳法全部被封住。'},
-    {key:'r',title:'车',short:'横竖直走任意距离，路径不能越子。',focus:[9,0],html:'车是最强的直线棋子，可沿横线或竖线走任意格数；遇到己方棋子不能通过，遇到第一个敌方棋子可以吃掉并停下。'},
-    {key:'c',title:'炮',short:'移动同车；吃子必须隔一个“炮架”。',focus:[7,1],html:'炮不吃子时像车一样移动。吃子时，炮和目标之间必须恰好有一个任意颜色的棋子作为炮架，俗称“翻山打”。'},
-    {key:'p',title:'兵 / 卒',short:'过河前只能向前；过河后可左右走，不能后退。',focus:[6,0],html:'红兵向上、黑卒向下。未过河时只能前进；越过楚河汉界后增加左右平移，但始终不能后退。'},
-    {key:'mate',title:'基本杀法思路',short:'先限制将帅逃生格，再用车、炮、马或兵形成无法化解的将军。',html:'常见思路包括：白脸将（利用将帅不能照面）、铁门栓（车锁肋道并借助帅力）、马后炮（马控将位、炮在马后将军）。练习时优先观察将军、应将和逃路。'}
-  ];
 
   function toast(msg, ms){
     toastEl.textContent=msg; toastEl.classList.add('show');
@@ -471,27 +476,174 @@ h2{font-size:18px;margin:4px 0 10px}.muted{color:var(--muted);font-size:13px;lin
     }
   }
 
-  /* ---------------- 课程 ---------------- */
-  function renderLessons(){
-    var grid=$('lessonGrid');grid.innerHTML='';
-    LESSONS.forEach(function(l){
-      var b=document.createElement('button');b.className='lesson'+(l.key===lessonKey?' active':'');
-      b.innerHTML='<b>'+l.title+'</b><span>'+l.short+'</span>';
-      b.addEventListener('click',function(){lessonKey=l.key;renderLessons();showLesson();});
-      grid.appendChild(b);
+  /* ---------------- 500 节课程 ---------------- */
+  function clampLessonId(id){
+    id=Number(id)||1;
+    return Math.max(1,Math.min(COURSES?COURSES.total:500,Math.round(id)));
+  }
+  function readLocalCourseProgress(){
+    try{
+      var raw=localStorage.getItem('qilu-save:'+COURSE_SAVE_KEY)||localStorage.getItem('xiangqi-course-progress-v1');
+      return raw?JSON.parse(raw):null;
+    }catch(_){return null;}
+  }
+  function mergeCourseProgress(data){
+    if(!data||typeof data!=='object')return;
+    var done=data.done&&typeof data.done==='object'?data.done:{};
+    Object.keys(done).forEach(function(id){
+      var n=Number(id);
+      if(n>=1&&n<=500&&done[id]) courseProgress.done[n]=true;
+    });
+    var current=Number(data.currentId);
+    if(current>=1&&current<=500) courseProgress.currentId=Math.max(courseProgress.currentId,current);
+    if(data.updatedAt) courseProgress.updatedAt=data.updatedAt;
+  }
+  function saveCourseProgress(){
+    courseProgress.updatedAt=new Date().toISOString();
+    var payload={version:1,done:courseProgress.done,currentId:courseProgress.currentId,updatedAt:courseProgress.updatedAt};
+    try{localStorage.setItem('xiangqi-course-progress-v1',JSON.stringify(payload));}catch(_){}
+    if(window.QiluCloudSave){
+      window.QiluCloudSave.save(COURSE_SAVE_KEY,payload,1).catch(function(){});
+    }
+  }
+  async function syncCourseProgress(){
+    mergeCourseProgress(readLocalCourseProgress());
+    renderCourseProgress();renderLessons();showLesson();
+    try{
+      if(window.QiluCloudSave){
+        var cloud=await window.QiluCloudSave.load(COURSE_SAVE_KEY,null);
+        mergeCourseProgress(cloud);
+        renderCourseProgress();renderLessons();showLesson();
+      }
+    }catch(_){/* 离线时继续使用本地进度 */}
+  }
+  function completedCount(){
+    return Object.keys(courseProgress.done).filter(function(id){
+      return courseProgress.done[id] && Number(id)>=1 && Number(id)<=500;
+    }).length;
+  }
+  function renderCourseProgress(){
+    if(!COURSES)return;
+    var n=completedCount(), total=COURSES.total;
+    $('courseBar').style.width=(n/total*100).toFixed(1)+'%';
+    $('courseCount').textContent=n+' / '+total+' 已完成';
+    $('courseCurrent').textContent='第 '+clampLessonId(lessonKey)+' 节';
+  }
+  function renderStageChips(){
+    var box=$('stageChips');if(!box||!COURSES)return;
+    var stages=[{id:0,name:'全部'}].concat(COURSES.stages);
+    box.innerHTML='';
+    stages.forEach(function(s){
+      var b=document.createElement('button');
+      b.type='button';b.className='chip'+(courseFilter.stage===s.id?' active':'');
+      b.textContent=s.name;b.dataset.stage=String(s.id);
+      box.appendChild(b);
     });
   }
-  function showLesson(){
-    var l=LESSONS.find(function(x){return x.key===lessonKey;})||LESSONS[0];
-    $('lessonDetail').innerHTML='<h3>'+l.title+'</h3><div>'+l.html+'</div><button class="btn primary" id="viewOnBoard">在棋盘查看</button>';
-    $('viewOnBoard').addEventListener('click',function(){
-      flipped=false;loadTokens([]);zoneMarks=l.zones||[];
-      if(l.focus){selected={r:l.focus[0],c:l.focus[1]};targets=XQ.legalMovesFrom(state,l.focus[0],l.focus[1]);}
-      render();
+  function filteredCourses(){
+    if(!COURSES)return[];
+    return COURSES.search(courseFilter.q,courseFilter.stage||null);
+  }
+  function renderLessons(){
+    var grid=$('lessonGrid');if(!grid||!COURSES)return;
+    var all=filteredCourses(), visible=all.slice(0,courseFilter.limit);
+    grid.innerHTML='';
+    if(!visible.length){
+      grid.innerHTML='<div class="course-empty">没有匹配课程，换个关键词或阶段试试。</div>';
+    }
+    visible.forEach(function(l){
+      var done=!!courseProgress.done[l.id];
+      var b=document.createElement('button');
+      b.type='button';b.className='lesson'+(l.id===lessonKey?' active':'')+(done?' done':'');
+      var top=document.createElement('span');top.className='lesson-top';
+      var num=document.createElement('i');num.className='num';num.textContent=String(l.id).padStart(3,'0');
+      var title=document.createElement('b');title.textContent=l.title;
+      var tick=document.createElement('span');tick.className='tick';tick.textContent=done?'✓':'';
+      top.appendChild(num);top.appendChild(title);top.appendChild(tick);
+      var sub=document.createElement('span');sub.className='sub';
+      sub.textContent='第'+l.stageId+'阶段 · '+l.stage+' · '+l.duration+'分钟';
+      var tags=document.createElement('span');tags.className='tags';
+      [l.mode,'难度 '+'★'.repeat(l.difficulty)].forEach(function(t){
+        var em=document.createElement('em');em.textContent=t;tags.appendChild(em);
+      });
+      b.appendChild(top);b.appendChild(sub);b.appendChild(tags);
+      b.addEventListener('click',function(){selectLesson(l.id);});
+      grid.appendChild(b);
     });
-    zoneMarks=l.zones||[];
-    if(l.focus){selected={r:l.focus[0],c:l.focus[1]};targets=XQ.legalMovesFrom(state,l.focus[0],l.focus[1]);}
+    var more=$('loadMoreCourses');
+    if(more){
+      more.style.display=all.length>courseFilter.limit?'inline-flex':'none';
+      more.textContent='显示更多（剩余 '+(all.length-visible.length)+' 节）';
+    }
+    renderCourseProgress();
+  }
+  function previewLesson(l){
+    flipped=false;loadTokens([]);
+    var f=l.focus;
+    zoneMarks=(f&&!Array.isArray(f)&&f.zones)?f.zones:[];
+    if(Array.isArray(f)){
+      selected={r:f[0],c:f[1]};
+      targets=XQ.legalMovesFrom(state,f[0],f[1]);
+    }else{
+      selected=null;targets=[];
+    }
     render();
+  }
+  function showLesson(){
+    var box=$('lessonDetail');if(!box||!COURSES)return;
+    var l=COURSES.get(lessonKey), done=!!courseProgress.done[l.id];
+    var points=l.points.map(function(p){return '<li>'+p+'</li>';}).join('');
+    box.innerHTML=
+      '<div class="course-detail-head"><div><h3>'+String(l.id).padStart(3,'0')+'. '+l.title+'</h3>'+
+      '<div class="muted">第'+l.stageId+'阶段 · '+l.stage+' / 单元'+l.unitId+' · '+l.unit+'</div></div>'+
+      '<span class="badge">'+l.difficulty+' 星</span></div>'+
+      '<p><b>学习目标：</b>'+l.goal+'</p><ol>'+points+'</ol>'+
+      '<p><b>练习任务：</b>'+l.task+'</p>'+
+      '<div class="lesson-actions">'+
+        '<button class="btn" id="viewOnBoard" type="button">在棋盘查看</button>'+
+        '<button class="btn '+(done?'ghost':'primary')+'" id="completeCourse" type="button">'+(done?'取消完成':'标记完成')+'</button>'+
+        '<button class="btn gold" id="nextCourse" type="button"'+(l.id>=COURSES.total?' disabled':'')+'>下一节</button>'+
+      '</div>';
+    $('viewOnBoard').addEventListener('click',function(){previewLesson(l);toast('已在棋盘标出本课重点');});
+    $('completeCourse').addEventListener('click',function(){toggleLessonComplete(l.id);});
+    $('nextCourse').addEventListener('click',function(){if(l.id<COURSES.total)selectLesson(l.id+1);});
+    previewLesson(l);
+  }
+  function selectLesson(id){
+    lessonKey=clampLessonId(id);
+    courseProgress.currentId=lessonKey;
+    courseFilter.limit=Math.max(courseFilter.limit,Math.ceil(lessonKey/30)*30);
+    renderLessons();showLesson();saveCourseProgress();
+  }
+  function toggleLessonComplete(id){
+    id=clampLessonId(id);
+    if(courseProgress.done[id]){
+      delete courseProgress.done[id];
+      toast('已取消第 '+id+' 节完成标记');
+    }else{
+      courseProgress.done[id]=true;
+      if(id<COURSES.total) courseProgress.currentId=id+1;
+      toast('第 '+id+' 节完成，进度已保存');
+    }
+    saveCourseProgress();renderLessons();showLesson();
+  }
+  function initCourses(){
+    if(!COURSES){$('lessonDetail').textContent='课程数据加载失败，请刷新页面。';return;}
+    mergeCourseProgress(readLocalCourseProgress());
+    lessonKey=clampLessonId(courseProgress.currentId);
+    renderStageChips();renderLessons();showLesson();
+    $('courseSearch').addEventListener('input',function(e){
+      courseFilter.q=e.target.value;courseFilter.limit=30;renderLessons();
+    });
+    $('stageChips').addEventListener('click',function(e){
+      var b=e.target.closest('[data-stage]');if(!b)return;
+      courseFilter.stage=Number(b.dataset.stage);courseFilter.limit=30;
+      renderStageChips();renderLessons();
+    });
+    $('loadMoreCourses').addEventListener('click',function(){
+      courseFilter.limit+=30;renderLessons();
+    });
+    syncCourseProgress();
   }
 
   /* ---------------- 在线 ---------------- */
@@ -645,7 +797,7 @@ h2{font-size:18px;margin:4px 0 10px}.muted{color:var(--muted);font-size:13px;lin
   $('resultClose').addEventListener('click',function(){$('resultModal').classList.remove('show');});
 
   var autoRoom=new URLSearchParams(location.search).get('room');
-  renderLessons();render();checkAuth();loadBoard();
+  render();initCourses();checkAuth();loadBoard();
   if(autoRoom){$('joinCode').value=autoRoom;setTimeout(function(){joinRoom(autoRoom);},700);}
   window.addEventListener('beforeunload',function(){if(evt)evt.close();});
 })();
