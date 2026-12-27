@@ -22,6 +22,7 @@
     selected: 0,
     stats: { races: 0, wins: 0, timeTrials: 0 },
     best: {},
+    lapBest: {},
     unlocks: {}
   });
 
@@ -39,6 +40,7 @@
       timeTrials: Math.max(a.stats?.timeTrials || 0, b.stats?.timeTrials || 0)
     };
     out.best = Object.assign({}, a.best || {}, b.best || {});
+    out.lapBest = Object.assign({}, a.lapBest || {}, b.lapBest || {});
     out.unlocks = Object.assign({}, a.unlocks || {}, b.unlocks || {});
     return out;
   }
@@ -212,10 +214,25 @@
     if (result.mode === 'race' && result.position === 1) state.stats.wins++;
     if (result.mode === 'time') state.stats.timeTrials++;
     const key = `${result.trackId}:${result.mode}:d${result.difficulty}:l${result.laps}`;
+    const lapKey = `${result.trackId}:${result.mode}:d${result.difficulty}:lap`;
     const prev = state.best[key];
+    const prevLap = state.lapBest[lapKey];
     const isBest = !prev || result.time < prev.time;
+    const isLapBest = Number.isFinite(result.bestLap) && (!prevLap || result.bestLap < prevLap.time);
     if (isBest) {
-      state.best[key] = { time: result.time, collisions: result.collisions, position: result.position, at: new Date().toISOString() };
+      state.best[key] = {
+        time: result.time,
+        collisions: result.collisions,
+        position: result.position,
+        bestLap: result.bestLap || null,
+        lapTimes: Array.isArray(result.lapTimes) ? result.lapTimes.slice(0, 25) : [],
+        sectorTimes: Array.isArray(result.sectorTimes) ? result.sectorTimes.slice(0, 75) : [],
+        at: new Date().toISOString()
+      };
+    }
+    if (isLapBest) {
+      state.lapBest[lapKey] = { time: result.bestLap, trackName: result.trackName, at: new Date().toISOString() };
+      saveGhost(lapKey, result);
     }
     persist();
 
@@ -230,9 +247,44 @@
     $('#arRPos').textContent = result.mode === 'time' ? '计时' : `P${result.position}/${result.rivals + 1}`;
     $('#arRXp').textContent = `+${reward.xp} XP`;
     $('#arRCoin').textContent = `+${reward.coins}`;
-    $('#arBest').textContent = isBest ? '新纪录已保存到云端/本地' : (prev ? `最佳 ${fmtTime(prev.time)}` : '');
+    $('#arBest').textContent = isBest ? '新总用时纪录已保存到云端/本地' : (prev ? `最佳总用时 ${fmtTime(prev.time)}` : '');
+    renderSplits(result, isLapBest, prevLap);
     $('#arResult').classList.add('open');
     render();
+  }
+
+  function saveGhost(lapKey, result) {
+    if (!Array.isArray(result.ghostSamples) || result.ghostSamples.length < 10) return;
+    try {
+      localStorage.setItem(`qilu-apex-ghost:${lapKey}`, JSON.stringify({
+        version: 1,
+        lapTime: result.bestLap,
+        samples: result.ghostSamples,
+        at: new Date().toISOString()
+      }));
+    } catch (_) { /* 隐私模式或配额不足时仅保留云端计时元数据。 */ }
+  }
+
+  function renderSplits(result, isLapBest, prevLap) {
+    const el = $('#arSplits');
+    if (!el) return;
+    const laps = Array.isArray(result.lapTimes) ? result.lapTimes : [];
+    const sectors = Array.isArray(result.sectorTimes) ? result.sectorTimes : [];
+    if (!laps.length) { el.innerHTML = ''; return; }
+    const best = Math.min(...laps);
+    const lapHtml = laps.map((t, i) => `
+      <div class="ar-split-chip ${t === best ? 'best' : ''}">
+        <span>L${i + 1}</span><b>${fmtTime(t)}</b>${t === best ? '<em>最快</em>' : ''}
+      </div>`).join('');
+    const sectorRows = [];
+    for (let i = 0; i < laps.length; i++) {
+      const ss = sectors.slice(i * 3, i * 3 + 3);
+      if (ss.length) sectorRows.push(`<p><span>L${i + 1} 三段</span>${ss.map(fmtTime).join(' · ')}</p>`);
+    }
+    el.innerHTML = `
+      <div class="ar-split-title">分段计时 ${isLapBest ? '<b>最快单圈新纪录</b>' : (prevLap ? `<span>单圈最佳 ${fmtTime(prevLap.time)}</span>` : '')}</div>
+      <div class="ar-lap-times">${lapHtml}</div>
+      <div class="ar-sector-times">${sectorRows.join('')}</div>`;
   }
 
   function timeFactorMedal(result, reward) {
@@ -329,7 +381,8 @@
       <div class="ar-hud-box"><div class="ar-hud-label">LAP</div><div class="ar-hud-val" id="arHLap">1/3</div></div>
       <div class="ar-hud-box"><div class="ar-hud-label">TIME</div><div class="ar-hud-val" id="arHTime">00:00</div></div>
       <div class="ar-hud-box"><div class="ar-hud-label">POS</div><div class="ar-hud-val" id="arHPos">P1</div></div>
-      <div class="ar-hud-box"><div class="ar-hud-label">HITS</div><div class="ar-hud-val" id="arHHits">0</div></div>`;
+      <div class="ar-hud-box"><div class="ar-hud-label">HITS</div><div class="ar-hud-val" id="arHHits">0</div></div>
+      <div class="ar-hud-box ar-hud-split"><div class="ar-hud-label">LAST / BEST LAP</div><div class="ar-hud-val" id="arHSplit">-- / --</div></div>`;
     document.body.appendChild(hud);
 
     const result = document.createElement('section');
@@ -345,6 +398,7 @@
           <div class="ar-result-stat"><span>碰撞</span><b id="arRCollision">0</b></div>
           <div class="ar-result-stat"><span>名次</span><b id="arRPos">--</b></div>
         </div>
+        <div class="ar-splits" id="arSplits"></div>
         <div class="ar-reward">
           <div class="ar-xp" id="arRXp">+0 XP</div>
           <div class="ar-coin" id="arRCoin">+0 金币</div>
@@ -411,6 +465,8 @@
         $('#arHTime').textContent = fmtTime(s.time);
         $('#arHPos').textContent = s.mode === 'time' ? '计时' : `P${s.position}`;
         $('#arHHits').textContent = s.collisions;
+        const splitEl = $('#arHSplit');
+        if (splitEl) splitEl.textContent = `${s.lastLap ? fmtTime(s.lastLap) : '--'} / ${s.bestLap ? fmtTime(s.bestLap) : '--'}`;
       } else if ($('#arResult').classList.contains('open')) {
         hud.classList.remove('show');
       }

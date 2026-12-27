@@ -1,6 +1,6 @@
 {
   "name": "qilu-chess-api",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "private": true,
   "description": "棋路双棋学习室：账号体系、国际象棋/中国象棋规则仲裁、分棋种 ELO、匹配与中转房间、SQLite/Turso 存储与备份",
   "main": "server.js",

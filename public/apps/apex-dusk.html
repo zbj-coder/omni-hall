@@ -24696,7 +24696,36 @@
     rr.progress = 0;
     rr.finished = false;
     rr.result = null;
+    rr.lapStart = 0;
+    rr.splitStart = 0;
+    rr.nextSplit = rr.track.length / 3;
+    rr.lastLap = 1;
+    rr.lapTimes = [];
+    rr.sectorTimes = [];
+    rr.lapSamples = [];
+    rr.bestLapTime = null;
+    rr.bestLapSamples = null;
+    rr.sampleClock = 0;
     rr.ai = [];
+    if (rr.ghostMesh) { scene.remove(rr.ghostMesh); rr.ghostMesh = null; }
+    rr.ghostSamples = null;
+    try {
+      const ghostRaw = localStorage.getItem(`qilu-apex-ghost:${rr.track.id}:${rr.mode}:d${rr.difficulty}:lap`);
+      const ghost = ghostRaw ? JSON.parse(ghostRaw) : null;
+      if (ghost && Array.isArray(ghost.samples) && ghost.samples.length > 10) {
+        const ghostCar = new Group();
+        const ghostMat = new MeshBasicMaterial({ color: 0x39e6ff, transparent: true, opacity: .34, depthWrite: false });
+        const body = new Mesh(new BoxGeometry(4.3, .62, 1.82), ghostMat);
+        body.position.y = .55;
+        const cabin = new Mesh(new BoxGeometry(2.05, .55, 1.48), ghostMat);
+        cabin.position.set(-.25, 1.08, 0);
+        ghostCar.add(body, cabin);
+        ghostCar.visible = false;
+        scene.add(ghostCar);
+        rr.ghostMesh = ghostCar;
+        rr.ghostSamples = ghost.samples;
+      }
+    } catch (_) {}
     game.collisions = 0;
     game.raceLap = 1;
     game.racePosition = rr.mode === "race" ? rr.rivals + 1 : 1;
@@ -24729,6 +24758,7 @@
     const rr = raceRuntime;
     if (!rr || rr.finished) return;
     rr.finished = true;
+    if (rr.ghostMesh) rr.ghostMesh.visible = false;
     const totalLength = rr.track.length * rr.laps;
     const aiProgress = rr.ai.map(a => Math.max(0, a.s - rr.startS));
     const playerProgress = Math.min(totalLength, Math.max(0, game.s - rr.startS));
@@ -24737,6 +24767,14 @@
       position = 1 + aiProgress.filter(p => p > playerProgress + 2).length;
     }
     game.racePosition = position;
+    if (rr.lapTimes.length < rr.laps) {
+      const finalLapTime = Math.max(0, rr.elapsed - rr.lapStart);
+      rr.lapTimes.push(finalLapTime);
+      if (rr.bestLapTime == null || finalLapTime < rr.bestLapTime) {
+        rr.bestLapTime = finalLapTime;
+        rr.bestLapSamples = rr.lapSamples.slice();
+      }
+    }
     rr.result = {
       mode: rr.mode,
       trackId: rr.track.id,
@@ -24744,6 +24782,10 @@
       difficulty: rr.difficulty,
       laps: rr.laps,
       time: rr.elapsed,
+      lapTimes: rr.lapTimes.slice(),
+      sectorTimes: rr.sectorTimes.slice(),
+      bestLap: rr.bestLapTime,
+      ghostSamples: rr.bestLapSamples ? rr.bestLapSamples.slice(0, 900) : [],
       collisions: game.collisions || 0,
       position,
       rivals: rr.rivals,
@@ -24760,6 +24802,48 @@
       rr.progress = Math.max(0, game.s - rr.startS);
       rr.lap = Math.min(rr.laps, Math.floor(rr.progress / rr.track.length) + 1);
       game.raceLap = rr.lap;
+
+      if (rr.elapsed - rr.sampleClock >= 0.1) {
+        const lapDistance = rr.progress - (rr.lap - 1) * rr.track.length;
+        rr.lapSamples.push([
+          Number(lapDistance.toFixed(1)),
+          Number((game.x || 0).toFixed(2)),
+          Math.round(game.speed * 3.6)
+        ]);
+        rr.sampleClock = rr.elapsed;
+      }
+      while (rr.nextSplit <= rr.progress + 0.001) {
+        rr.sectorTimes.push(Math.max(0, rr.elapsed - rr.splitStart));
+        rr.splitStart = rr.elapsed;
+        rr.nextSplit += rr.track.length / 3;
+      }
+      if (rr.lap > rr.lastLap) {
+        const lapTime = Math.max(0, rr.elapsed - rr.lapStart);
+        rr.lapTimes.push(lapTime);
+        if (rr.bestLapTime == null || lapTime < rr.bestLapTime) {
+          rr.bestLapTime = lapTime;
+          rr.bestLapSamples = rr.lapSamples.slice();
+        }
+        rr.lapStart = rr.elapsed;
+        rr.lastLap = rr.lap;
+        rr.lapSamples = [];
+        rr.sampleClock = rr.elapsed;
+      }
+
+      if (rr.ghostMesh && rr.ghostSamples) {
+        const lapTime = rr.elapsed - rr.lapStart;
+        const idx = clamp2(Math.floor(lapTime * 10), 0, rr.ghostSamples.length - 1);
+        const sample = rr.ghostSamples[idx];
+        if (sample && rr.lap === 1) {
+          const gp = pathAt(rr.startS + Number(sample[0] || 0));
+          rr.ghostMesh.visible = true;
+          rr.ghostMesh.position.set(gp.x + gp.rx * Number(sample[1] || 0), .12, gp.z + gp.rz * Number(sample[1] || 0));
+          rr.ghostMesh.rotation.y = -gp.h;
+        } else {
+          rr.ghostMesh.visible = false;
+        }
+      }
+
       if (rr.mode === "race") {
         let ahead = 0;
         for (const a of rr.ai) {
@@ -24778,6 +24862,14 @@
     }
   }
   function clearGameWorld() {
+    if (raceRuntime?.ghostMesh) {
+      scene.remove(raceRuntime.ghostMesh);
+      raceRuntime.ghostMesh.traverse?.((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+      raceRuntime.ghostMesh = null;
+    }
     if (game) {
       scene.remove(game.car);
       for (const t of game.traffic) scene.remove(t.mesh);
@@ -25474,6 +25566,9 @@
         lap: game.raceLap || 1,
         laps: raceRuntime ? raceRuntime.laps : 1,
         position: game.racePosition || 1,
+        lastLap: raceRuntime?.lapTimes?.length ? raceRuntime.lapTimes[raceRuntime.lapTimes.length - 1] : null,
+        bestLap: raceRuntime?.bestLapTime ?? null,
+        sector: raceRuntime ? (raceRuntime.sectorTimes.length % 3) + 1 : 1,
         mode: raceRuntime ? raceRuntime.mode : "free",
         finished: raceRuntime ? raceRuntime.finished : false
       };

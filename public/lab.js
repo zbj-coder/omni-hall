@@ -255,6 +255,52 @@
     renderBeaker();
   }
 
+  const PRESETS = {
+    'acid-gas': {
+      title: '酸碱反应与 CO₂ 检验',
+      reagents: ['vinegar', 'soda'],
+      stir: true,
+      goal: '观察气泡、温度变化；若有澄清石灰水可再加入，验证 CO₂ 使石灰水变浑浊。'
+    },
+    dissolve: {
+      title: '溶解与搅拌',
+      reagents: ['water', 'salt'],
+      stir: true,
+      goal: '对比搅拌前后扩散速度，理解溶剂、溶质和溶解过程。'
+    },
+    density: {
+      title: '水油不相溶与密度分层',
+      reagents: ['water', 'oil'],
+      stir: true,
+      goal: '停止搅拌后观察分层：油密度较小，通常位于上层。'
+    },
+    starch: {
+      title: '淀粉的碘检验',
+      reagents: ['water', 'starch', 'iodine'],
+      stir: true,
+      goal: '观察蓝黑色特征反应；这是检验淀粉的常用教学方法。'
+    }
+  };
+
+  function loadPreset(id) {
+    const preset = PRESETS[id];
+    if (!preset) return;
+    const locked = preset.reagents.some(rid => ALL_REAGENTS.find(r => r.id === rid)?.adv && !state.unlocked);
+    if (locked) return openUnlock();
+    document.querySelector('.lab-tabs [data-tab="chem"]')?.click();
+    emptyBeaker();
+    addLog(`<b>教案：${preset.title}</b>`, 'good');
+    preset.reagents.forEach((rid, i) => {
+      const reagent = ALL_REAGENTS.find(r => r.id === rid);
+      if (reagent) setTimeout(() => addReagent(reagent), i * 180);
+    });
+    setTimeout(() => {
+      if (preset.stir) react(true);
+      addLog(`实验目标：${preset.goal}`, '');
+      toast(`已载入：${preset.title}`);
+    }, preset.reagents.length * 180 + 80);
+  }
+
   /* ---------------- 物理 ---------------- */
   const canvas = $('#physCanvas');
   const ctx = canvas.getContext('2d');
@@ -630,6 +676,10 @@
     });
     $('#stirBtn').addEventListener('click', () => { react(true); toast('已搅拌'); });
     $('#emptyBeaker').addEventListener('click', emptyBeaker);
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => loadPreset(btn.dataset.preset));
+    });
+    window.OmniLab = { loadPreset, presets: Object.keys(PRESETS) };
     $('#openUnlock').addEventListener('click', () => state.unlocked ? toast('进阶器材已随账号保存') : openUnlock());
     $('#closeUnlock').addEventListener('click', closeUnlock);
     $('#douyinLink').addEventListener('click', () => {

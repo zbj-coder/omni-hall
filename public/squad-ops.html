@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>小队交锋 · SQUAD OPS</title>
-  <link rel="stylesheet" href="/squad-ops.css?v=2.7.0">
+  <link rel="stylesheet" href="/squad-ops.css?v=2.8.0">
 </head>
 <body>
   <main class="ops-app">
@@ -21,9 +21,9 @@
     <section class="lobby" id="lobby">
       <div class="hero-strip">
         <div>
-          <p class="kicker">AI SQUAD BATTLES · FPS v2.7</p>
-          <h2>第一人称 3D 枪战、霓虹生存、靶场与手柄支持</h2>
-          <p>支持 10 人个人战、5v5、单挑、3v3、拼刀、波次生存和 60 秒靶场；数字键/滚轮/手柄切枪，右键开镜，F 检视，命中反馈与音效已接入。</p>
+          <p class="kicker">AI SQUAD BATTLES · FPS v2.8</p>
+          <h2>第一人称 3D 枪战、移动端触控、靶场数据与手柄支持</h2>
+          <p>支持 10 人个人战、5v5、单挑、3v3、拼刀、波次生存和 60 秒靶场；手机双摇杆、数字键/滚轮/手柄切枪、右键开镜、F 检视和实时命中率反馈均已接入。</p>
         </div>
         <div class="rank-card">
           <span id="rankTier">青铜</span>
@@ -50,7 +50,7 @@
           </label>
           <button class="settings-open" id="settingsBtn" type="button">⚙ 操作与准星设置</button>
           <button class="primary big" id="startBtn">开始战斗</button>
-          <div class="setup-note">WASD 移动 · 点击画面锁定鼠标 · 左键射击/右键开镜 · 数字键/滚轮切枪 · F 检视 · R 换弹 · Shift 冲刺 · Esc 暂停<br>手柄：左摇杆移动 · 右摇杆瞄准 · RT 射击 · A 换弹 · X 切枪</div>
+          <div class="setup-note">WASD 移动 · 点击画面锁定鼠标 · 左键射击/右键开镜 · 数字键/滚轮切枪 · F 检视 · R 换弹 · Shift 冲刺 · Esc 暂停<br>手柄：左摇杆移动 · 右摇杆瞄准 · RT 射击 · A 换弹 · X 切枪<br>手机：左下摇杆移动，右下摇杆瞄准，右侧按钮开火/开镜/换弹/切枪</div>
         </aside>
       </div>
 
@@ -83,6 +83,23 @@
           <b id="respawnCount">3</b><span>秒后重返战场</span>
         </div>
         <div class="fps-hint">右键开镜 · F 检视武器</div>
+        <div class="range-stats hidden" id="rangeStats">
+          <div><b id="rangeAcc">0%</b><span>命中率</span></div>
+          <div><b id="rangeHits">0</b><span>命中开火</span></div>
+          <div><b id="rangeMiss">0</b><span>未命中</span></div>
+          <small id="rangeTip">先用短点射找节奏。</small>
+        </div>
+        <div class="touch-controls" id="touchControls" aria-label="触屏操作">
+          <div class="touch-stick move" data-axis="move"><i></i><span>移动</span></div>
+          <div class="touch-actions">
+            <button type="button" data-touch="pause" class="touch-mini">Ⅱ</button>
+            <button type="button" data-touch="reload" class="touch-mini">换弹</button>
+            <button type="button" data-touch="switch" class="touch-mini">切枪</button>
+            <button type="button" data-touch="ads" class="touch-ads">开镜</button>
+            <button type="button" data-touch="fire" class="touch-fire">开火</button>
+          </div>
+          <div class="touch-stick aim" data-axis="aim"><i></i><span>瞄准</span></div>
+        </div>
       </div>
       <div class="hud-bottom">
         <div class="health"><i id="hpBar"></i><span id="hpText">100</span></div>
@@ -155,10 +172,10 @@
 
     <div class="toast" id="toast"></div>
   </main>
-  <script src="/cloud-save.js?v=2.7.0" defer></script>
+  <script src="/cloud-save.js?v=2.8.0" defer></script>
   <script src="/vendor/three.min.js" defer></script>
   <script src="/vendor/GLTFLoader.js" defer></script>
-  <script src="/squad-3d.js?v=2.7.0" defer></script>
-  <script src="/squad-ops.js?v=2.7.0" defer></script>
+  <script src="/squad-3d.js?v=2.8.0" defer></script>
+  <script src="/squad-ops.js?v=2.8.0" defer></script>
 </body>
 </html>

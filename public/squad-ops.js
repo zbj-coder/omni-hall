@@ -234,6 +234,7 @@
   const canvas = $('#gameCanvas');
   const W = 1000, H = 620;
   const keys = {}, mouse = { x: 500, y: 300, down: false };
+  const touchInput = { mx: 0, my: 0, aimX: 0, aimY: 0, fire: false };
   const ads = { active: false };
   const gamepadPrev = { fire: false, reload: false, switchWeapon: false, ads: false };
   let lockErrorAt = 0;
@@ -634,7 +635,7 @@
     const p = game.entities[0];
     if (p.respawn > 0 || (game.mode.survival && game.endTimer > 0)) return;
     const pad = pollGamepad();
-    let mx = pad.mx, my = pad.my;
+    let mx = pad.mx + touchInput.mx, my = pad.my + touchInput.my;
     if (keys.KeyW) my--; if (keys.KeyS) my++; if (keys.KeyA) mx--; if (keys.KeyD) mx++;
     const len = Math.hypot(mx, my);
     if (len > 1) { mx /= len; my /= len; }
@@ -642,15 +643,17 @@
     p.x += mx * speed * dt; p.y += my * speed * dt;
     collideWalls(p);
 
-    const aimMag = Math.hypot(pad.aimX, pad.aimY);
-    if (aimMag > .08) {
-      p.angle = Math.atan2(pad.aimY, pad.aimX);
+    let aimX = pad.aimX + touchInput.aimX, aimY = pad.aimY + touchInput.aimY;
+    const aimLen = Math.hypot(aimX, aimY);
+    if (aimLen > 1) { aimX /= aimLen; aimY /= aimLen; }
+    if (aimLen > .08) {
+      p.angle = Math.atan2(aimY, aimX);
       mouse.x = p.x + Math.cos(p.angle) * 120;
       mouse.y = p.y + Math.sin(p.angle) * 120;
     } else {
       p.angle = Math.atan2(mouse.y - p.y, mouse.x - p.x);
     }
-    if (mouse.down || pad.fire) fire(p, p.angle);
+    if (mouse.down || pad.fire || touchInput.fire) fire(p, p.angle);
     if (keys.KeyR || pad.reload) reload(p);
     if (pad.switchPressed) cycleWeapon(1);
   }
@@ -749,10 +752,24 @@
       $('#objective').textContent = game.endTimer > 0 ? '行动结束…' : `霓虹生存 · 第 ${game.wave || 1} 波`;
     } else if (game.mode.range) {
       const acc = game.shots ? Math.round(Math.min(1, (game.hitShots || 0) / game.shots) * 100) : 0;
+      const misses = Math.max(0, game.shots - (game.hitShots || 0));
       $('#teamBlue').textContent = `分数 ${game.score}`;
       $('#teamRed').textContent = `命中 ${acc}%`;
       $('#objective').textContent = `靶场训练 · ${game.playerKills} 个靶标`;
+      const panel = $('#rangeStats');
+      if (panel) {
+        panel.classList.remove('hidden');
+        $('#rangeAcc').textContent = `${acc}%`;
+        $('#rangeHits').textContent = game.hitShots || 0;
+        $('#rangeMiss').textContent = misses;
+        $('#rangeTip').textContent = game.shots < 8
+          ? '先用短点射找节奏，准星回稳后再开下一枪。'
+          : acc < 30 ? '命中率偏低：放慢射速，瞄准靶心或上半身再开火。'
+          : acc >= 65 ? '节奏不错：尝试快速转靶、爆头线和更远的靶位。'
+          : '保持点射节奏，注意压枪和靶标移动方向。';
+      }
     } else {
+      $('#rangeStats')?.classList.add('hidden');
       $('#teamBlue').textContent = game.mode.team ? `蓝队 ${game.blueKills}` : `我的击杀 ${game.playerKills}`;
       $('#teamRed').textContent = game.mode.team ? `红队 ${game.redKills}` : `目标 ${game.mode.target}`;
     }
@@ -887,8 +904,71 @@
     $('#resultLayer').classList.remove('hidden');
     render();
   }
+  function resetTouchInput() {
+    touchInput.mx = touchInput.my = touchInput.aimX = touchInput.aimY = 0;
+    touchInput.fire = false;
+    document.querySelectorAll('.touch-stick i').forEach(k => { k.style.transform = ''; });
+  }
+
+  function bindTouchControls() {
+    document.querySelectorAll('.touch-stick').forEach(el => {
+      const axis = el.dataset.axis;
+      const knob = el.querySelector('i');
+      let pointerId = null;
+      const update = (e) => {
+        const r = el.getBoundingClientRect();
+        const radius = Math.max(24, r.width * .34);
+        let dx = e.clientX - (r.left + r.width / 2);
+        let dy = e.clientY - (r.top + r.height / 2);
+        const len = Math.hypot(dx, dy);
+        if (len > radius) { dx = dx / len * radius; dy = dy / len * radius; }
+        knob.style.transform = `translate(${dx}px,${dy}px)`;
+        const nx = dx / radius, ny = dy / radius;
+        if (axis === 'move') { touchInput.mx = nx; touchInput.my = ny; }
+        else { touchInput.aimX = nx; touchInput.aimY = ny; }
+      };
+      const reset = () => {
+        pointerId = null; el.classList.remove('active'); knob.style.transform = '';
+        if (axis === 'move') touchInput.mx = touchInput.my = 0;
+        else touchInput.aimX = touchInput.aimY = 0;
+      };
+      el.addEventListener('pointerdown', e => {
+        e.preventDefault(); Sfx.ensure(); pointerId = e.pointerId;
+        el.setPointerCapture?.(pointerId); el.classList.add('active'); update(e);
+      });
+      el.addEventListener('pointermove', e => { if (e.pointerId === pointerId) update(e); });
+      el.addEventListener('pointerup', e => { if (e.pointerId === pointerId) reset(); });
+      el.addEventListener('pointercancel', reset);
+    });
+
+    const fireBtn = document.querySelector('[data-touch="fire"]');
+    fireBtn?.addEventListener('pointerdown', e => { e.preventDefault(); Sfx.ensure(); touchInput.fire = true; fireBtn.classList.add('active'); });
+    const stopFire = () => { touchInput.fire = false; fireBtn?.classList.remove('active'); };
+    fireBtn?.addEventListener('pointerup', stopFire);
+    fireBtn?.addEventListener('pointercancel', stopFire);
+    fireBtn?.addEventListener('pointerleave', stopFire);
+
+    document.querySelector('[data-touch="ads"]')?.addEventListener('pointerdown', e => {
+      e.preventDefault(); ads.active = true; e.currentTarget.classList.add('active');
+    });
+    const stopAds = () => { ads.active = false; document.querySelector('[data-touch="ads"]')?.classList.remove('active'); };
+    document.querySelector('[data-touch="ads"]')?.addEventListener('pointerup', stopAds);
+    document.querySelector('[data-touch="ads"]')?.addEventListener('pointercancel', stopAds);
+
+    document.querySelector('[data-touch="reload"]')?.addEventListener('pointerdown', e => {
+      e.preventDefault(); Sfx.ensure(); if (game && !game.paused && !game.ended) reload(game.entities[0]);
+    });
+    document.querySelector('[data-touch="switch"]')?.addEventListener('pointerdown', e => {
+      e.preventDefault(); if (game && !game.paused && !game.ended) cycleWeapon(1);
+    });
+    document.querySelector('[data-touch="pause"]')?.addEventListener('pointerdown', e => {
+      e.preventDefault(); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+    });
+  }
+
   function quitToLobby() {
-    game = null; cancelAnimationFrame(raf); mouse.down = false; ads.active = false;
+    game = null; cancelAnimationFrame(raf); mouse.down = false; ads.active = false; resetTouchInput();
+    $('#rangeStats')?.classList.add('hidden');
     document.exitPointerLock?.();
     window.Squad3D?.stop();
     $('#adsLayer')?.classList.add('hidden');
@@ -978,6 +1058,7 @@
 
   async function boot() {
     bindSettings();
+    bindTouchControls();
     if (window.QiluCloudSave) {
       const cloud = await QiluCloudSave.load(SAVE_KEY, defaultState());
       save = Object.assign(defaultState(), cloud || {});
