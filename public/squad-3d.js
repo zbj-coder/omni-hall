@@ -16,10 +16,12 @@
   let recoil = 0;
   let inspectValue = 0;
   let shakeValue = 0;
+  let viewPitch = 0;
   const views = new Map();
   const tmpV1 = new THREE.Vector3();
   const tmpV2 = new THREE.Vector3();
   const tmpV3 = new THREE.Vector3();
+  const PITCH_LIMIT = 1.18;
 
   window.addEventListener('keydown', (event) => {
     const tag = document.activeElement?.tagName;
@@ -350,24 +352,105 @@
     grid.material.opacity = .34;
     mapGroup.add(grid);
 
-    const boundaryMat = new THREE.MeshStandardMaterial({ color: 0x18243d, roughness: .7, metalness: .25, emissive: 0x10243d, emissiveIntensity: .4 });
     const addBox = (x, z, w, d, h, color) => {
-      const mat = new THREE.MeshStandardMaterial({ color, roughness: .62, metalness: .22, emissive: color, emissiveIntensity: .08 });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      mesh.position.set(x + w / 2, h / 2, z + d / 2);
+      const cx = x + w / 2;
+      const cz = z + d / 2;
+      const wallMat = new THREE.MeshStandardMaterial({ color, roughness: .68, metalness: .2, emissive: color, emissiveIntensity: .08 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x0d1729, roughness: .58, metalness: .42, emissive: 0x17345c, emissiveIntensity: .22 });
+      const panelMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(.72), roughness: .78, metalness: .16 });
+      const glowMat = new THREE.MeshBasicMaterial({ color: 0x55d7ff, transparent: true, opacity: .42 });
+
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+      mesh.position.set(cx, h / 2, cz);
+      mapGroup.add(mesh);
+
       const edges = new THREE.LineSegments(
         new THREE.EdgesGeometry(mesh.geometry),
         new THREE.LineBasicMaterial({ color: 0x7db4ff, transparent: true, opacity: .34 })
       );
       edges.position.copy(mesh.position);
-      mapGroup.add(mesh, edges);
+      mapGroup.add(edges);
 
-      const top = new THREE.Mesh(
-        new THREE.BoxGeometry(w + 1, 1.2, d + 1),
-        new THREE.MeshBasicMaterial({ color: 0x55d7ff, transparent: true, opacity: .16 })
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w + 2.4, 4.2, d + 2.4), trimMat);
+      base.position.set(cx, 2.1, cz);
+      mapGroup.add(base);
+
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 2.8, 2.2, d + 2.8), trimMat);
+      cap.position.set(cx, h + 1.1, cz);
+      mapGroup.add(cap);
+
+      const topGlow = new THREE.Mesh(new THREE.BoxGeometry(w + 1.2, .55, d + 1.2), glowMat);
+      topGlow.position.set(cx, h + 2.45, cz);
+      mapGroup.add(topGlow);
+
+      const horizontalY = Math.max(7, h * .62);
+      if (w >= d) {
+        for (const side of [-1, 1]) {
+          const strip = new THREE.Mesh(new THREE.BoxGeometry(Math.max(8, w - 8), .62, .42), glowMat);
+          strip.position.set(cx, horizontalY, cz + side * (d / 2 + .24));
+          mapGroup.add(strip);
+
+          const panelCount = Math.max(1, Math.min(10, Math.floor(w / 96)));
+          const panelW = Math.min(62, Math.max(24, w / panelCount - 18));
+          for (let i = 0; i < panelCount; i++) {
+            const px = cx - w / 2 + (i + .5) * (w / panelCount);
+            const panel = new THREE.Mesh(new THREE.BoxGeometry(panelW, h * .34, .34), panelMat);
+            panel.position.set(px, h * .34, cz + side * (d / 2 + .18));
+            mapGroup.add(panel);
+          }
+        }
+      } else {
+        for (const side of [-1, 1]) {
+          const strip = new THREE.Mesh(new THREE.BoxGeometry(.42, .62, Math.max(8, d - 8)), glowMat);
+          strip.position.set(cx + side * (w / 2 + .24), horizontalY, cz);
+          mapGroup.add(strip);
+
+          const panelCount = Math.max(1, Math.min(10, Math.floor(d / 96)));
+          const panelD = Math.min(62, Math.max(24, d / panelCount - 18));
+          for (let i = 0; i < panelCount; i++) {
+            const pz = cz - d / 2 + (i + .5) * (d / panelCount);
+            const panel = new THREE.Mesh(new THREE.BoxGeometry(.34, h * .34, panelD), panelMat);
+            panel.position.set(cx + side * (w / 2 + .18), h * .34, pz);
+            mapGroup.add(panel);
+          }
+        }
+      }
+
+      // 立柱、高窗和腰线：让碰撞盒保持简单，但立面有可辨识的建筑结构。
+      const postGeo = new THREE.BoxGeometry(3.4, h + 3.2, 3.4);
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const post = new THREE.Mesh(postGeo, trimMat);
+          post.position.set(cx + sx * w / 2, (h + 3.2) / 2, cz + sz * d / 2);
+          mapGroup.add(post);
+        }
+      }
+      const longSide = w >= d;
+      const span = longSide ? w : d;
+      const windowCount = Math.max(2, Math.min(14, Math.floor(span / 115)));
+      const windowMat = new THREE.MeshStandardMaterial({
+        color: 0x8eeaff, emissive: 0x28b9e8, emissiveIntensity: .85,
+        roughness: .18, metalness: .12, transparent: true, opacity: .72
+      });
+      for (let i = 0; i < windowCount; i++) {
+        const along = -span / 2 + (i + .5) * span / windowCount;
+        for (const side of [-1, 1]) {
+          const win = new THREE.Mesh(
+            longSide ? new THREE.BoxGeometry(Math.min(44, span / windowCount * .42), 3.1, .5)
+                     : new THREE.BoxGeometry(.5, 3.1, Math.min(44, span / windowCount * .42)),
+            windowMat
+          );
+          if (longSide) win.position.set(cx + along, h * .82, cz + side * (d / 2 + .31));
+          else win.position.set(cx + side * (w / 2 + .31), h * .82, cz + along);
+          mapGroup.add(win);
+        }
+      }
+      const belt = new THREE.Mesh(
+        longSide ? new THREE.BoxGeometry(w + 1.2, 1.1, d + 1.2) : new THREE.BoxGeometry(w + 1.2, 1.1, d + 1.2),
+        trimMat
       );
-      top.position.set(x + w / 2, h + .5, z + d / 2);
-      mapGroup.add(top);
+      belt.position.set(cx, h * .48, cz);
+      mapGroup.add(belt);
     };
 
     addBox(0, -8, W, 16, 24, 0x17223a);
@@ -485,18 +568,22 @@
     const eyeY = player.respawn > 0 ? 42 : 25;
     tmpV1.set(player.x, eyeY, player.y);
     camera.position.lerp(tmpV1, 1 - Math.pow(.0001, dt));
-    tmpV2.set(
-      player.x + forwardX * 140,
-      13 + adsValue * 1.5,
-      player.y + forwardZ * 140
-    );
-    camera.lookAt(tmpV2);
+    const pitch = THREE.MathUtils.clamp(player.pitch || 0, -PITCH_LIMIT, PITCH_LIMIT);
+    viewPitch = pitch;
     if (shakeValue > .001) {
       camera.position.x += (Math.random() - .5) * shakeValue * 2.2;
       camera.position.y += (Math.random() - .5) * shakeValue * 1.5;
       camera.position.z += (Math.random() - .5) * shakeValue * 2.2;
       shakeValue = Math.max(0, shakeValue - dt * 1.8);
     }
+    const lookDistance = 140;
+    const horizontalDistance = Math.cos(pitch) * lookDistance;
+    tmpV2.set(
+      camera.position.x + forwardX * horizontalDistance,
+      camera.position.y + Math.sin(pitch) * lookDistance + adsValue * 1.2,
+      camera.position.z + forwardZ * horizontalDistance
+    );
+    camera.lookAt(tmpV2);
     const targetFov = baseFov - adsValue * 24;
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 11);
     camera.updateProjectionMatrix();
@@ -638,6 +725,9 @@
     },
     adsValue() {
       return adsValue;
+    },
+    getViewState() {
+      return { pitch: viewPitch, ads: adsValue };
     },
     addShake(amount = .2) {
       shakeValue = Math.min(.7, shakeValue + amount);

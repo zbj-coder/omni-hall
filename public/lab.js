@@ -381,6 +381,15 @@
       setTimeout(() => b.remove(), 2100);
     }
   }
+  function dispensePackage(sourceEl) {
+    if (!sourceEl) return;
+    sourceEl.classList.remove('dispensing');
+    void sourceEl.offsetWidth;
+    sourceEl.classList.add('dispensing');
+    clearTimeout(sourceEl._dispenseTimer);
+    sourceEl._dispenseTimer = setTimeout(() => sourceEl.classList.remove('dispensing'), 780);
+  }
+
   function playPourAnimation(reagent) {
     const stream = $('#pourStream');
     if (!stream) return;
@@ -807,9 +816,12 @@
     const tray = $('#apparatusTray');
     if (tray) {
       tray.innerHTML = list.map(a => `
-        <button type="button" class="apparatus-tool" draggable="true" data-app="${a.name}" data-kind="${a.kind}">
-          ${apparatusSVG(a.kind)}<span>${a.name}</span>
-        </button>`).join('') || '<p class="muted">没有匹配器材。</p>';
+        <div class="app-card3d">
+          <button type="button" class="apparatus-tool" draggable="true" data-app="${a.name}" data-kind="${a.kind}">
+            ${apparatusSVG(a.kind)}<span>${a.name}</span>
+          </button>
+          <button type="button" class="app3d-btn" data-preview="${a.name}" title="3D 观察与操作提示">3D</button>
+        </div>`).join('') || '<p class="muted">没有匹配器材。</p>';
     }
     const count = $('#apparatusCount');
     if (count) count.textContent = `${APPARATUS.length} 种`;
@@ -823,8 +835,14 @@
     $('#advancedReagents').innerHTML = adv.map(reagentButton).join('') || '<p class="muted">没有匹配的进阶试剂。</p>';
     $('#chemCount').textContent = `${ALL_REAGENTS.length} 种可模拟`;
     document.querySelectorAll('[data-reagent]').forEach(btn => {
-      btn.addEventListener('click', () => addReagent(ALL_REAGENTS.find(x => x.id === btn.dataset.reagent)));
-      btn.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/reagent', btn.dataset.reagent));
+      btn.addEventListener('click', () => {
+        dispensePackage(btn);
+        addReagent(ALL_REAGENTS.find(x => x.id === btn.dataset.reagent));
+      });
+      btn.addEventListener('dragstart', (e) => {
+        dispensePackage(btn);
+        e.dataTransfer.setData('text/reagent', btn.dataset.reagent);
+      });
     });
   }
   function renderCatalog() {
@@ -852,15 +870,95 @@
       });
     });
   }
+  let lab3dLoading = null;
+  function ensureLab3D() {
+    if (window.QiluLab3D) return Promise.resolve(window.QiluLab3D);
+    if (lab3dLoading) return lab3dLoading;
+    lab3dLoading = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = '/lab-3d.js?v=2.12.0';
+      script.onload = () => window.QiluLab3D ? resolve(window.QiluLab3D) : reject(new Error('3D 观察器未就绪'));
+      script.onerror = () => reject(new Error('3D 观察器加载失败'));
+      document.head.appendChild(script);
+    });
+    return lab3dLoading;
+  }
+
+  function apparatusQuickAction(name) {
+    if (/酒精灯|酒精喷灯/.test(name)) {
+      return {
+        label: chem.heating ? '关闭加热' : '点燃并加热主烧杯',
+        run: () => $('#heatBtn')?.click()
+      };
+    }
+    if (/玻璃棒/.test(name)) {
+      return { label: '用玻璃棒搅拌', run: () => $('#stirBtn')?.click() };
+    }
+    if (/胶头滴管|移液管|滴定管/.test(name)) {
+      return { label: '去选择试剂', run: () => { $('#chemSearch')?.focus(); toast('先在左侧选择试剂，再按实验提示滴加。'); } };
+    }
+    if (/pH计/.test(name)) {
+      return { label: '读取当前溶液酸碱度', run: () => {
+        if (!chem.color) return toast('烧杯为空，请先加入试剂。');
+        const acidic = chem.doses.hcl || chem.doses.vinegar || chem.doses.h2so4;
+        const alkaline = chem.doses.naoh || chem.doses.koh || chem.doses.na2co3;
+        addLog(`<b>pH 粗略读数：</b>${acidic ? '酸性（教学示意）' : alkaline ? '碱性（教学示意）' : '中性或弱缓冲体系；未接入离子平衡计算，不能作为定量 pH。'}`, '');
+      } };
+    }
+    return null;
+  }
+
+  function apparatusPourAction(name) {
+    if (!/烧杯|锥形瓶|烧瓶|试管|量筒|量杯|容量瓶|漏斗|滴管|移液管|滴定管/.test(name)) return null;
+    return {
+      label: /滴管|移液管|滴定管/.test(name) ? '模拟滴加' : '模拟倾倒',
+      run: () => {
+        if (totalDoses() > 0) {
+          playPourAnimation({ color: chem.color || '#9fe8ff' });
+          addLog(`使用${name}进行规范操作：瓶塞/胶头按要求放置，倾倒时标签朝手心，瓶口紧挨承接容器口。`, '');
+        } else {
+          toast('已播放操作动作；先加入试剂后可看到液流反馈。');
+        }
+      }
+    };
+  }
+
+  async function previewApparatus(name) {
+    const item = APPARATUS.find(a => a.name === name);
+    if (!item) return;
+    try {
+      const viewer = await ensureLab3D();
+      const action = apparatusQuickAction(name);
+      const pour = apparatusPourAction(name);
+      viewer.open({
+        name: item.name,
+        category: item.category,
+        kind: item.kind,
+        actionLabel: action?.label || '',
+        onAction: () => action?.run(),
+        pourLabel: pour?.label || '',
+        onPour: () => pour?.run(),
+        onPlace: () => addApparatusChip(item.name, 90 + Math.random() * 240, 90 + Math.random() * 160)
+      });
+    } catch (err) {
+      toast(err.message || '3D 观察器加载失败');
+    }
+  }
+
   function addApparatusChip(name, x, y) {
     const layer = $('#apparatusLayer');
     const kind = APPARATUS.find(a => a.name === name)?.kind || 'beaker';
     const chip = document.createElement('div');
     chip.className = `apparatus-chip apparatus-model-chip kind-${kind}`;
-    chip.innerHTML = `${apparatusSVG(kind)}<span>${name}</span>`;
+    chip.innerHTML = `${apparatusSVG(kind)}<span>${name}</span><button type="button" class="chip3d" title="3D 观察">3D</button>`;
     chip.style.left = `${clamp(x - 52, 4, Math.max(4, layer.clientWidth - 108))}px`;
     chip.style.top = `${clamp(y - 18, 4, Math.max(4, layer.clientHeight - 40))}px`;
+    chip.querySelector('.chip3d')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      previewApparatus(name);
+    });
     chip.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button')) return;
       e.preventDefault();
       chip.setPointerCapture(e.pointerId);
       const move = (ev) => {
@@ -883,6 +981,13 @@
       if (btn) e.dataTransfer.setData('text/apparatus', btn.dataset.app);
     });
     tray?.addEventListener('click', (e) => {
+      const previewBtn = e.target.closest('[data-preview]');
+      if (previewBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        previewApparatus(previewBtn.dataset.preview);
+        return;
+      }
       const btn = e.target.closest('[data-app]');
       if (btn) addApparatusChip(btn.dataset.app, 80 + Math.random() * 260, 80 + Math.random() * 180);
     });
@@ -903,7 +1008,11 @@
       const rect = zone.getBoundingClientRect();
       const reagentId = e.dataTransfer.getData('text/reagent');
       const apparatus = e.dataTransfer.getData('text/apparatus');
-      if (reagentId) addReagent(ALL_REAGENTS.find(r => r.id === reagentId));
+      if (reagentId) {
+        const source = document.querySelector(`[data-reagent="${CSS.escape(reagentId)}"]`);
+        dispensePackage(source);
+        addReagent(ALL_REAGENTS.find(r => r.id === reagentId));
+      }
       if (apparatus) addApparatusChip(apparatus, e.clientX - rect.left, e.clientY - rect.top);
     });
   }

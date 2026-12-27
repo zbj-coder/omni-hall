@@ -235,6 +235,8 @@
   const W = 1000, H = 620;
   const keys = {}, mouse = { x: 500, y: 300, down: false };
   const touchInput = { mx: 0, my: 0, aimX: 0, aimY: 0, fire: false };
+  const PITCH_LIMIT = 1.18;
+  let lastAnalogAimAt = 0;
   const ads = { active: false };
   const gamepadPrev = { fire: false, reload: false, switchWeapon: false, ads: false };
   let lockErrorAt = 0;
@@ -366,7 +368,7 @@
     const weapon = WEAPONS.find(w => w.id === opts.weapon) || WEAPONS[2];
     return {
       id: opts.id, name: opts.name, team: opts.team, isPlayer: !!opts.isPlayer,
-      x: opts.x, y: opts.y, r: 15, hp: 100, armor: 50, angle: 0, weapon,
+      x: opts.x, y: opts.y, r: 15, hp: 100, armor: 50, angle: 0, pitch: 0, weapon,
       mag: weapon.mag, reload: 0, fireCd: 0, kills: 0, deaths: 0, respawn: 0,
       ai: opts.ai || null, strafe: Math.random() < .5 ? 1 : -1, think: rand(.1, .6),
       hitFlash: 0, muzzle: 0, kind: opts.kind || 'grunt', dummy: !!opts.dummy,
@@ -647,10 +649,13 @@
     const aimLen = Math.hypot(aimX, aimY);
     if (aimLen > 1) { aimX /= aimLen; aimY /= aimLen; }
     if (aimLen > .08) {
-      p.angle = Math.atan2(aimY, aimX);
+      lastAnalogAimAt = performance.now();
+      const response = Math.min(1, (aimLen - .08) / .92);
+      p.angle += aimX * 3.1 * response * dt;
+      p.pitch = clamp((p.pitch || 0) - aimY * 1.55 * response * dt, -PITCH_LIMIT, PITCH_LIMIT);
       mouse.x = p.x + Math.cos(p.angle) * 120;
       mouse.y = p.y + Math.sin(p.angle) * 120;
-    } else {
+    } else if (performance.now() - lastAnalogAimAt > 900) {
       p.angle = Math.atan2(mouse.y - p.y, mouse.x - p.x);
     }
     if (mouse.down || pad.fire || touchInput.fire) fire(p, p.angle);
@@ -728,23 +733,42 @@
     $('#weaponName').textContent = game.mode.knife ? '战术匕首' : p.weapon.name;
     const weaponArt = $('#weaponArt');
     if (weaponArt) {
-      weaponArt.src = game.mode.knife ? '' : p.weapon.art;
-      weaponArt.style.visibility = game.mode.knife ? 'hidden' : 'visible';
+      const wantSrc = game.mode.knife ? '' : p.weapon.art;
+      if (weaponArt.dataset.src !== wantSrc) {
+        weaponArt.dataset.src = wantSrc;
+        if (wantSrc) weaponArt.src = wantSrc;
+        else weaponArt.removeAttribute('src');
+      }
+      const wantVisibility = game.mode.knife ? 'hidden' : 'visible';
+      if (weaponArt.dataset.visibility !== wantVisibility) {
+        weaponArt.dataset.visibility = wantVisibility;
+        weaponArt.style.visibility = wantVisibility;
+      }
     }
+    const scoped = ads.active && p.respawn <= 0 && !game.mode.knife;
     const adsLayer = $('#adsLayer');
     if (adsLayer) {
-      const scoped = ads.active && p.respawn <= 0 && !game.mode.knife;
-      adsLayer.classList.toggle('hidden', !scoped);
-      adsLayer.dataset.optic = ['dmr', 'sniper'].includes(p.weapon.id) ? 'scope' : 'dot';
+      if (adsLayer.classList.contains('hidden') === scoped) adsLayer.classList.toggle('hidden', !scoped);
+      const optic = ['dmr', 'sniper'].includes(p.weapon.id) ? 'scope' : 'dot';
+      if (adsLayer.dataset.optic !== optic) adsLayer.dataset.optic = optic;
     }
     const respawnLayer = $('#respawnLayer');
     if (respawnLayer) {
-      const ending = game.mode.survival && game.endTimer > 0;
+      const ending = !!(game.mode.survival && game.endTimer > 0);
       respawnLayer.classList.toggle('hidden', p.respawn <= 0 || ending);
       const count = $('#respawnCount');
       if (count) count.textContent = Math.ceil(p.respawn);
     }
-    $('#fpsCrosshair')?.classList.toggle('hidden', p.respawn > 0 || (game.mode.survival && game.endTimer > 0));
+    const crosshair = $('#fpsCrosshair');
+    if (crosshair) {
+      const crosshairHidden = !!(p.respawn > 0 || (game.mode.survival && game.endTimer > 0));
+      if (crosshair.classList.contains('hidden') !== crosshairHidden) {
+        crosshair.classList.toggle('hidden', crosshairHidden);
+      }
+      if (crosshair.classList.contains('ads-hidden') !== !!scoped) {
+        crosshair.classList.toggle('ads-hidden', !!scoped);
+      }
+    }
     if (game.mode.survival) {
       const remaining = game.entities.filter(e => !e.isPlayer && e.team === 'red' && (e.respawn <= 0 || game.toSpawn > 0)).length + game.toSpawn;
       $('#teamBlue').textContent = `波次 ${game.wave || 1}`;
@@ -1014,6 +1038,7 @@
         const adsMix = window.Squad3D?.adsValue ? window.Squad3D.adsValue() : 0;
         const sens = save.settings.sensitivity * (1 - adsMix * (1 - save.settings.adsSensitivity));
         p.angle += e.movementX * .00112 * sens;
+        p.pitch = clamp((p.pitch || 0) - e.movementY * .00102 * sens, -PITCH_LIMIT, PITCH_LIMIT);
         mouse.x = p.x + Math.cos(p.angle) * 120;
         mouse.y = p.y + Math.sin(p.angle) * 120;
       }
