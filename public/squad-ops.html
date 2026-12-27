@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>小队交锋 · SQUAD OPS</title>
-  <link rel="stylesheet" href="/squad-ops.css?v=3.0.0">
+  <link rel="stylesheet" href="/squad-ops.css?v=3.5.0">
 </head>
 <body>
   <main class="ops-app">
@@ -74,6 +74,7 @@
       </div>
       <div class="canvas-wrap">
         <canvas id="gameCanvas" width="1000" height="620"></canvas>
+        <button class="canvas-fs-btn" id="canvasFsBtn" type="button" title="切换全屏（F11 也可）" aria-label="切换全屏">⛶</button>
         <div class="ads-layer hidden" id="adsLayer" data-optic="dot">
           <i class="ads-ring"></i><i class="ads-dot"></i>
         </div>
@@ -178,7 +179,7 @@
   <script src="/fps-core.js?v=3.0.0" defer></script>
   <script src="/vendor/three.min.js" defer></script>
   <script src="/vendor/GLTFLoader.js" defer></script>
-  <script src="/squad-3d.js?v=3.0.0" defer></script>
-  <script src="/squad-ops.js?v=3.0.0" defer></script>
+  <script src="/squad-3d.js?v=3.5.0" defer></script>
+  <script src="/squad-ops.js?v=3.5.0" defer></script>
 </body>
 </html>

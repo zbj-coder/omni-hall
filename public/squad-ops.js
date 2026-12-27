@@ -409,6 +409,7 @@
     if (mode.range) spawnRangeTargets(id);
     if (mode.survival) { game.waveBreak = 1.2; addFeed('生存训练：清空一波后会自动增援', '#8df3ff'); }
     $('#lobby').classList.add('hidden'); $('#battle').classList.remove('hidden');
+    document.body.classList.add('battle-immersive');
     $('#resultLayer').classList.add('hidden'); $('#pauseLayer').classList.add('hidden');
     $('#objective').textContent = mode.survival ? '波次 1 · 活下去' : mode.range ? '60 秒靶场' : `目标 ${mode.target} 杀`;
     $('#adsLayer').classList.add('hidden');
@@ -714,11 +715,8 @@
       p.pitch = FpsCore
         ? FpsCore.clampPitch((p.pitch || 0) - aimY * 1.55 * response * dt, PITCH_LIMIT)
         : clamp((p.pitch || 0) - aimY * 1.55 * response * dt, -PITCH_LIMIT, PITCH_LIMIT);
-      mouse.x = p.x + Math.cos(p.angle) * 120;
-      mouse.y = p.y + Math.sin(p.angle) * 120;
-    } else if (performance.now() - lastAnalogAimAt > 900 && performance.now() - lastMouseLookAt < 1600) {
-      p.angle = Math.atan2(mouse.y - p.y, mouse.x - p.x);
     }
+    // 键盘/摇杆平移绝不根据固定鼠标世界点重新求朝向；Pointer Lock 视角只由鼠标增量改变，避免横移绕圈。
     if (mouse.down || pad.fire || touchInput.fire) fire(p, p.angle);
     if (keys.KeyR || pad.reload) reload(p);
     if (pad.switchPressed) cycleWeapon(1);
@@ -1076,13 +1074,26 @@
     $('#adsLayer')?.classList.add('hidden');
     $('#hitmarker')?.classList.remove('show', 'kill');
     if ($('#weaponSlots')) $('#weaponSlots').innerHTML = '';
-    $('#battle').classList.add('hidden'); $('#lobby').classList.remove('hidden'); render();
+    $('#battle').classList.add('hidden'); $('#lobby').classList.remove('hidden');
+    document.body.classList.remove('battle-immersive');
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    render();
   }
 
   $('#startBtn').onclick = () => { Sfx.ensure(); startMatch(); };
   $('#againBtn').onclick = () => { Sfx.ensure(); startMatch(); };
   $('#backLobbyBtn').onclick = quitToLobby;
   $('#quitBtn').onclick = quitToLobby;
+  $('#canvasFsBtn').onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await $('#battle').requestFullscreen?.();
+    } catch (_) { /* 浏览器或内嵌 iframe 未允许 Fullscreen API 时，沉浸式布局仍可用 */ }
+  };
+  document.addEventListener('fullscreenchange', () => {
+    $('#canvasFsBtn')?.classList.toggle('active', !!document.fullscreenElement);
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 80);
+  });
   $('#resumeBtn').onclick = () => {
     if (game) {
       game.paused = false; $('#pauseLayer').classList.add('hidden'); lastT = performance.now(); frameAccumulator = 0;
@@ -1120,8 +1131,6 @@
         p.pitch = FpsCore
           ? FpsCore.clampPitch((p.pitch || 0) - e.movementY * .00102 * sens, PITCH_LIMIT)
           : clamp((p.pitch || 0) - e.movementY * .00102 * sens, -PITCH_LIMIT, PITCH_LIMIT);
-        mouse.x = p.x + Math.cos(p.angle) * 120;
-        mouse.y = p.y + Math.sin(p.angle) * 120;
       }
       return;
     }

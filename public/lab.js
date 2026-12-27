@@ -1001,7 +1001,7 @@
     if (lab3dLoading) return lab3dLoading;
     lab3dLoading = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/lab-3d.js?v=3.4.0';
+      script.src = '/lab-3d.js?v=3.5.0';
       script.onload = () => window.QiluLab3D ? resolve(window.QiluLab3D) : reject(new Error('3D 观察器未就绪'));
       script.onerror = () => reject(new Error('3D 观察器加载失败'));
       document.head.appendChild(script);

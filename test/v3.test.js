@@ -121,7 +121,7 @@ async function runHttpTests() {
   await test('v3 健康检查与错误上报', async () => {
     const health = await api('/api/health');
     assert.strictEqual(health.status, 200);
-    assert.strictEqual(health.data.version, '3.4.0');
+    assert.strictEqual(health.data.version, '3.5.0');
     const err = await api('/api/client-errors', {
       method: 'POST',
       body: JSON.stringify({ message: 'v3 test error', gameKey: 'unit-test', stack: 'x' })

@@ -149,6 +149,29 @@ async function pureTests() {
     assert.ok(renderer.includes('tr.h1'));
   });
 
+  await test('v3.5 FPS 横移不重新追踪鼠标朝向，并提供全屏战斗布局', () => {
+    const ops = fs.readFileSync(path.join(__dirname, '..', 'public', 'squad-ops.js'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'squad-ops.css'), 'utf8');
+    const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'squad-ops.html'), 'utf8');
+    assert.ok(!ops.includes('Math.atan2(mouse.y - p.y, mouse.x - p.x)'));
+    assert.ok(ops.includes("document.body.classList.add('battle-immersive')"));
+    assert.ok(css.includes('body.battle-immersive #battle'));
+    assert.ok(html.includes('id="canvasFsBtn"'));
+  });
+
+  await test('v3.5 主页突出 14 岁、2 年并提供分页导航', () => {
+    const home = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    const homeJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'home-v35.js'), 'utf8');
+    const homeCss = fs.readFileSync(path.join(__dirname, '..', 'public', 'home-v35.css'), 'utf8');
+    assert.ok(home.includes('14 岁写下第一行代码'));
+    assert.ok(home.includes('两年'));
+    assert.ok(home.includes('id="creator-story"'));
+    assert.ok(home.includes('/home-v35.css?v=3.5.0'));
+    assert.ok(home.includes('/home-v35.js?v=3.5.0'));
+    assert.ok(homeJs.includes('sectionDock'));
+    assert.ok(homeCss.includes('.creator-story'));
+  });
+
   await test('v3.4 实验室点击器材生成可操作的 2D 器材卡', () => {
     const lab = fs.readFileSync(path.join(__dirname, '..', 'public', 'lab.js'), 'utf8');
     const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'lab.css'), 'utf8');
@@ -201,7 +224,7 @@ async function httpTests() {
   await test('v3.1 健康检查包含 FPS 房间状态', async () => {
     const h = await api('/api/health');
     assert.strictEqual(h.status, 200);
-    assert.strictEqual(h.data.version, '3.4.0');
+    assert.strictEqual(h.data.version, '3.5.0');
     assert.ok(h.data.fps);
   });
 
