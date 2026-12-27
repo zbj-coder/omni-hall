@@ -206,9 +206,11 @@
   let saveTimer = 0;
 
   function persist() {
-    try { localStorage.setItem('qilu-save:lab-progress', JSON.stringify({ data: state, version: 1, updatedAt: new Date().toISOString() })); } catch (_) {}
+    if (window.QiluLabSim) state = QiluLabSim.migrateProgress(state);
+    state.labStateVersion = window.QiluLabSim?.SCHEMA_VERSION || 2;
+    try { localStorage.setItem('qilu-save:lab-progress', JSON.stringify({ data: state, version: 2, updatedAt: new Date().toISOString() })); } catch (_) {}
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => window.QiluCloudSave?.save(SAVE_KEY, state, 1), 450);
+    saveTimer = setTimeout(() => window.QiluCloudSave?.save(SAVE_KEY, state, 2), 450);
   }
   async function load() {
     let local = null;
@@ -216,6 +218,7 @@
     const cloud = window.QiluCloudSave ? await window.QiluCloudSave.load(SAVE_KEY, null) : null;
     state = Object.assign(defaultState(), local || {}, cloud || {});
     state.done = Object.assign({}, local?.done, cloud?.done);
+    if (window.QiluLabSim) state = QiluLabSim.migrateProgress(state);
     persist();
   }
 
@@ -237,9 +240,40 @@
   }
 
   /* ---------------- 化学 ---------------- */
+  const Sim = window.QiluLabSim || null;
   const chem = {
     doses: {}, temp: 24, heating: false, bubbles: 0, color: null, logCount: 0, gasProduct: ''
   };
+  let vessel = Sim ? Sim.createVessel({ label: '主烧杯' }) : null;
+  function updateVesselPanel() {
+    if (!Sim || !vessel) return;
+    const set = (id, text) => { const el = $(id); if (el) el.textContent = text; };
+    const dissolved = Object.values(vessel.species).reduce((a, b) => a + Math.max(0, b), 0);
+    set('#vesselVolume', `液体 ${vessel.liquidMl.toFixed(0)} mL`);
+    set('#vesselAmount', `溶质/固体 ${(dissolved + vessel.solidMmol).toFixed(1)} mmol`);
+    set('#vesselGas', `气体 ${vessel.gasMl.toFixed(0)} mL · 气囊 ${vessel.bagGasMl.toFixed(0)} mL`);
+    set('#vesselPh', `pH ${vessel.ph}${vessel.bagConnected ? ' · 导管已连' : ''}`);
+    const btn = $('#connectBagBtn');
+    if (btn) {
+      btn.classList.toggle('on', !!vessel.bagConnected);
+      btn.textContent = vessel.bagConnected ? '断开气囊' : '连接气囊';
+    }
+  }
+  function runQuantReaction() {
+    if (!Sim || !vessel) return;
+    const result = Sim.react(vessel, { heat: chem.heating, catalyst: dose('mno2') > 0 });
+    (result.fired || []).forEach(evt => {
+      addLog(`${evt.equation} — ${evt.observation}`, evt.category === '沉淀' || evt.category === '气体检验' ? 'good' : 'warn');
+      if (/CO₂|O₂|H₂|NH₃/.test(evt.equation)) {
+        chem.bubbles = Math.max(chem.bubbles, 12);
+        spawnBubbles?.(18);
+      }
+      if (evt.temp) chem.temp = clamp(chem.temp + evt.temp, 5, 95);
+    });
+    if (!result.fired.length) toast('当前配比/条件未触发已收录反应');
+    updateVesselPanel();
+    persist();
+  }
   function dose(id) { return chem.doses[id] || 0; }
   function addReagent(r) {
     if (r.adv && !state.unlocked) return openUnlock();
@@ -249,6 +283,10 @@
     else chem.color = mixColor(chem.color, r.color, r.solid ? .18 : .42);
     const packText = r.gas ? '由集气气囊导入' : r.solid ? '打开固体试剂瓶盖后用药匙加入' : '打开试剂瓶塞后沿杯壁倒入';
     addLog(`${packText}：${r.name}（${r.formula}）。${r.desc || ''}`, '');
+    if (Sim && vessel) {
+      Sim.addDose(vessel, r.id);
+      updateVesselPanel();
+    }
     playPourAnimation(r);
     renderBeaker();
     react();
@@ -429,6 +467,12 @@
   }
   function emptyBeaker() {
     chem.doses = {}; chem.temp = 24; chem.heating = false; chem.bubbles = 0; chem.color = null; chem.logCount = 0; chem.gasProduct = '';
+    if (Sim) {
+      vessel = Sim.createVessel({ label: '主烧杯' });
+      updateVesselPanel();
+      const report = $('#simReport');
+      if (report) { report.textContent = ''; report.classList.add('hidden'); }
+    }
     $('#reactionLog').innerHTML = '<p class="muted">烧杯已清空。反应模型不保留真实危化品状态。</p>';
     $('#bubbleLayer').innerHTML = '';
     renderBeaker();
@@ -1046,8 +1090,36 @@
       } else addLog('停止加热。', '');
       renderBeaker();
     });
-    $('#stirBtn').addEventListener('click', () => { react(true); toast('已搅拌'); });
+    $('#stirBtn').addEventListener('click', () => { react(true); runQuantReaction(); toast('已搅拌并运行定量规则'); });
     $('#emptyBeaker').addEventListener('click', emptyBeaker);
+    $('#runSimBtn')?.addEventListener('click', runQuantReaction);
+    $('#connectBagBtn')?.addEventListener('click', () => {
+      if (!Sim || !vessel) return;
+      Sim.connectBag(vessel, !vessel.bagConnected);
+      addLog(vessel.bagConnected ? '已连接集气气囊，新产生气体将进入气囊。' : '已断开集气气囊。', '');
+      updateVesselPanel();
+    });
+    $('#bubbleLimeBtn')?.addEventListener('click', () => {
+      if (!Sim || !vessel) return;
+      const result = Sim.bubbleGas(vessel, vessel, 'co2');
+      if (!result.ok) return toast(result.error || '没有可导入的气体');
+      addLog(`将 ${result.volumeMl.toFixed(0)} mL 气体导入石灰水。${result.precipitateDelta > 0 ? '观察到白色碳酸钙沉淀，溶液变浑浊。' : '气体已通入。'}`, result.precipitateDelta > 0 ? 'good' : '');
+      if (result.precipitateDelta > 0) {
+        chem.bubbles = Math.max(chem.bubbles, 10);
+        spawnBubbles?.(16);
+        gainXP('chem-co2-lime', 120, '完成 CO₂ 检验');
+      }
+      updateVesselPanel();
+    });
+    $('#reportBtn')?.addEventListener('click', () => {
+      if (!Sim || !vessel) return;
+      const report = $('#simReport');
+      if (!report) return;
+      report.textContent = Sim.getReport(vessel);
+      report.classList.toggle('hidden');
+      if (!report.classList.contains('hidden')) report.scrollTop = 0;
+    });
+    updateVesselPanel();
     document.querySelectorAll('[data-preset]').forEach(btn => {
       btn.addEventListener('click', () => loadPreset(btn.dataset.preset));
     });

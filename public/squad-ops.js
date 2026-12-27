@@ -4,6 +4,8 @@
   const SAVE_KEY = 'squad-ops';
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
+  const FpsCore = window.QiluFpsCore || null;
+  const PITCH_LIMIT = FpsCore ? FpsCore.PITCH_LIMIT : 1.18;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rand = (a, b) => a + Math.random() * (b - a);
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -235,8 +237,8 @@
   const W = 1000, H = 620;
   const keys = {}, mouse = { x: 500, y: 300, down: false };
   const touchInput = { mx: 0, my: 0, aimX: 0, aimY: 0, fire: false };
-  const PITCH_LIMIT = 1.18;
   let lastAnalogAimAt = 0;
+  let lastMouseLookAt = 0;
   const ads = { active: false };
   const gamepadPrev = { fire: false, reload: false, switchWeapon: false, ads: false };
   let lockErrorAt = 0;
@@ -424,24 +426,15 @@
 
   function rects() { return MAPS[selectedMap].blocks.map(([x, y, w, h]) => ({ x, y, w, h })); }
   function collideWalls(e) {
-    for (const r of rects()) {
-      const cx = clamp(e.x, r.x, r.x + r.w), cy = clamp(e.y, r.y, r.y + r.h);
-      let dx = e.x - cx, dy = e.y - cy, d2 = dx * dx + dy * dy;
-      if (d2 < e.r * e.r) {
-        if (d2 > .001) {
-          const d = Math.sqrt(d2), push = e.r - d;
-          e.x += dx / d * push; e.y += dy / d * push;
-        } else {
-          const left = Math.abs(e.x - r.x), right = Math.abs(r.x + r.w - e.x), top = Math.abs(e.y - r.y), bottom = Math.abs(r.y + r.h - e.y);
-          const m = Math.min(left, right, top, bottom);
-          if (m === left) e.x = r.x - e.r; else if (m === right) e.x = r.x + r.w + e.r;
-          else if (m === top) e.y = r.y - e.r; else e.y = r.y + r.h + e.r;
-        }
-      }
+    if (FpsCore) {
+      const solved = FpsCore.resolveCircleWorld(e.x, e.y, e.r, rects(), W, H);
+      e.x = solved.x; e.y = solved.y;
+      return;
     }
     e.x = clamp(e.x, 24, W - 24); e.y = clamp(e.y, 24, H - 24);
   }
   function rayRect(ox, oy, dx, dy, r) {
+    if (FpsCore) return FpsCore.rayAABB(ox, oy, dx, dy, r);
     let tmin = 0, tmax = Infinity;
     if (Math.abs(dx) < 1e-8) { if (ox < r.x || ox > r.x + r.w) return null; }
     else {
@@ -480,6 +473,12 @@
     game.feed = game.feed.slice(0, 5);
   }
   let hitMarkerTimer = 0;
+  function restartCssAnimation(el, className) {
+    if (!el) return;
+    el.classList.remove(className);
+    void el.offsetWidth;
+    el.classList.add(className);
+  }
   function showHitmarker(kill = false) {
     const el = $('#hitmarker');
     if (!el) return;
@@ -489,6 +488,30 @@
     if (kill) el.classList.add('kill');
     clearTimeout(hitMarkerTimer);
     hitMarkerTimer = setTimeout(() => el.classList.remove('show', 'kill'), kill ? 150 : 90);
+  }
+  let damageDirTimer = 0;
+  function showDamageDirection(player, attacker) {
+    if (!player || !attacker || attacker === player) return;
+    const el = $('#damageIndicator');
+    if (!el) return;
+    const mathAngle = FpsCore
+      ? FpsCore.relativeDamageAngle(player.x, player.y, player.angle || 0, attacker.x, attacker.y)
+      : Math.atan2(attacker.y - player.y, attacker.x - player.x) - (player.angle || 0);
+    // CSS 弧线默认指向正上方，数学 0 弧度指向右侧，因此补偿 +90°。
+    const angle = mathAngle + Math.PI / 2;
+    el.style.setProperty('--dir', `${angle}rad`);
+    restartCssAnimation(el, 'show');
+    clearTimeout(damageDirTimer);
+    damageDirTimer = setTimeout(() => el.classList.remove('show'), 620);
+  }
+  let killConfirmTimer = 0;
+  function showKillConfirm(text) {
+    const el = $('#killConfirm');
+    if (!el) return;
+    el.textContent = text || '击杀确认';
+    restartCssAnimation(el, 'show');
+    clearTimeout(killConfirmTimer);
+    killConfirmTimer = setTimeout(() => el.classList.remove('show'), 760);
   }
   function damage(target, amount, attacker) {
     if (target.respawn > 0 || target.hp <= 0) return false;
@@ -505,6 +528,7 @@
     }
     if (target.isPlayer) {
       Sfx.hurt();
+      showDamageDirection(target, attacker);
       window.Squad3D?.addShake?.(.22 + Math.min(.25, amount / 220));
     }
     if (target.hp <= 0) { kill(target, attacker); return true; }
@@ -519,6 +543,7 @@
         game.playerKills++;
         const score = target.dummy ? 100 : target.kind === 'heavy' ? 250 : target.kind === 'charger' ? 170 : 120;
         game.score = (game.score || 0) + score;
+        showKillConfirm(target.dummy ? `靶标击破 +${score}` : `击杀 +${score}`);
         if (game.mode.survival && Math.random() < .18) {
           const p = game.entities[0];
           p.hp = Math.min(100, p.hp + 14);
@@ -652,10 +677,12 @@
       lastAnalogAimAt = performance.now();
       const response = Math.min(1, (aimLen - .08) / .92);
       p.angle += aimX * 3.1 * response * dt;
-      p.pitch = clamp((p.pitch || 0) - aimY * 1.55 * response * dt, -PITCH_LIMIT, PITCH_LIMIT);
+      p.pitch = FpsCore
+        ? FpsCore.clampPitch((p.pitch || 0) - aimY * 1.55 * response * dt, PITCH_LIMIT)
+        : clamp((p.pitch || 0) - aimY * 1.55 * response * dt, -PITCH_LIMIT, PITCH_LIMIT);
       mouse.x = p.x + Math.cos(p.angle) * 120;
       mouse.y = p.y + Math.sin(p.angle) * 120;
-    } else if (performance.now() - lastAnalogAimAt > 900) {
+    } else if (performance.now() - lastAnalogAimAt > 900 && performance.now() - lastMouseLookAt < 1600) {
       p.angle = Math.atan2(mouse.y - p.y, mouse.x - p.x);
     }
     if (mouse.down || pad.fire || touchInput.fire) fire(p, p.angle);
@@ -725,12 +752,20 @@
     updateHud();
   }
 
+  let lastFeedSignature = '';
+  function setTextIfChanged(selector, text) {
+    const el = $(selector);
+    const value = String(text);
+    if (el && el.textContent !== value) el.textContent = value;
+  }
   function updateHud() {
     const p = game.entities[0];
-    $('#hpBar').style.width = `${clamp(p.hp, 0, 100)}%`;
-    $('#hpText').textContent = p.respawn > 0 ? `${Math.ceil(p.respawn)}s 后重生` : Math.max(0, Math.ceil(p.hp));
-    $('#ammoText').textContent = p.reload > 0 ? '换弹中' : `${p.mag}/${p.weapon.mag}`;
-    $('#weaponName').textContent = game.mode.knife ? '战术匕首' : p.weapon.name;
+    const hpWidth = `${clamp(p.hp, 0, 100)}%`;
+    const hpBar = $('#hpBar');
+    if (hpBar && hpBar.style.width !== hpWidth) hpBar.style.width = hpWidth;
+    setTextIfChanged('#hpText', p.respawn > 0 ? `${Math.ceil(p.respawn)}s 后重生` : Math.max(0, Math.ceil(p.hp)));
+    setTextIfChanged('#ammoText', p.reload > 0 ? '换弹中' : `${p.mag}/${p.weapon.mag}`);
+    setTextIfChanged('#weaponName', game.mode.knife ? '战术匕首' : p.weapon.name);
     const weaponArt = $('#weaponArt');
     if (weaponArt) {
       const wantSrc = game.mode.knife ? '' : p.weapon.art;
@@ -768,6 +803,11 @@
       if (crosshair.classList.contains('ads-hidden') !== !!scoped) {
         crosshair.classList.toggle('ads-hidden', !!scoped);
       }
+      const firing = p.muzzle > 0 && p.respawn <= 0 && !game.ended;
+      if (crosshair.dataset.firing !== String(firing)) {
+        crosshair.dataset.firing = String(firing);
+        crosshair.classList.toggle('firing', firing);
+      }
     }
     if (game.mode.survival) {
       const remaining = game.entities.filter(e => !e.isPlayer && e.team === 'red' && (e.respawn <= 0 || game.toSpawn > 0)).length + game.toSpawn;
@@ -802,7 +842,11 @@
       ? `${String(Math.floor(game.time / 60)).padStart(2, '0')}:${String(Math.floor(game.time % 60)).padStart(2, '0')}`
       : '∞';
     updateWeaponSlots();
-    $('#killFeed').innerHTML = game.feed.map(f => `<div style="color:${f.color}">${f.text}</div>`).join('');
+    const feedSignature = game.feed.map(f => `${f.text}|${f.color}|${Math.ceil(f.life * 10)}`).join('//');
+    if (feedSignature !== lastFeedSignature) {
+      lastFeedSignature = feedSignature;
+      $('#killFeed').innerHTML = game.feed.map(f => `<div style="color:${f.color}">${f.text}</div>`).join('');
+    }
   }
 
   function draw(dt) {
@@ -1037,8 +1081,11 @@
       if (p.respawn <= 0) {
         const adsMix = window.Squad3D?.adsValue ? window.Squad3D.adsValue() : 0;
         const sens = save.settings.sensitivity * (1 - adsMix * (1 - save.settings.adsSensitivity));
+        lastMouseLookAt = performance.now();
         p.angle += e.movementX * .00112 * sens;
-        p.pitch = clamp((p.pitch || 0) - e.movementY * .00102 * sens, -PITCH_LIMIT, PITCH_LIMIT);
+        p.pitch = FpsCore
+          ? FpsCore.clampPitch((p.pitch || 0) - e.movementY * .00102 * sens, PITCH_LIMIT)
+          : clamp((p.pitch || 0) - e.movementY * .00102 * sens, -PITCH_LIMIT, PITCH_LIMIT);
         mouse.x = p.x + Math.cos(p.angle) * 120;
         mouse.y = p.y + Math.sin(p.angle) * 120;
       }
@@ -1080,6 +1127,62 @@
   }, { passive: false });
   window.addEventListener('blur', () => { mouse.down = false; ads.active = false; });
   document.addEventListener('pointerlockerror', notifyPointerLockError);
+
+  // 自动化冒烟钩子：仅操作当前客户端对局，不改变服务端权威边界。
+  window.QiluFpsTest = {
+    start(mode = 'range') {
+      selectedMode = mode;
+      selectedMap = 0;
+      startMatch();
+      return this.state();
+    },
+    state() {
+      if (!game) return null;
+      const p = game.entities[0];
+      return {
+        ended: !!game.ended,
+        paused: !!game.paused,
+        mode: { ...game.mode },
+        pitch: p?.pitch || 0,
+        angle: p?.angle || 0,
+        hp: p?.hp || 0,
+        mag: p?.mag || 0,
+        respawn: p?.respawn || 0,
+        shots: game.shots || 0,
+        hits: game.hits || 0,
+        hitShots: game.hitShots || 0,
+        crosshairHidden: $('#fpsCrosshair')?.classList.contains('hidden') || false,
+        damageShown: $('#damageIndicator')?.classList.contains('show') || false,
+        killConfirm: $('#killConfirm')?.classList.contains('show') || false
+      };
+    },
+    fire() {
+      const p = game?.entities?.[0];
+      if (p) fire(p, p.angle);
+      return this.state();
+    },
+    setAds(active) {
+      ads.active = !!active;
+      updateHud();
+      return this.state();
+    },
+    inspect() {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', bubbles: true }));
+      return true;
+    },
+    damagePlayer(amount = 34) {
+      const p = game?.entities?.[0];
+      const attacker = game?.entities?.find(e => e !== p) || { x: (p?.x || 0) + 100, y: p?.y || 0, team: 'red' };
+      if (p) damage(p, amount, attacker);
+      updateHud();
+      return this.state();
+    },
+    tick(seconds = 1 / 60) {
+      if (game) update(seconds);
+      updateHud();
+      return this.state();
+    }
+  };
 
   async function boot() {
     bindSettings();

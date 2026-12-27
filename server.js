@@ -40,7 +40,7 @@ const MAX_BODY = Number(process.env.MAX_BODY || 1.5 * 1024 * 1024);
 const ADMIN_TOKEN = String(process.env.ADMIN_TOKEN || '').trim();
 const ALLOWED_ORIGIN = process.env.CORS_ORIGIN || '';
 const ALLOW_REGISTRATION = String(process.env.ALLOW_REGISTRATION || '1') !== '0';
-const VERSION = '2.12.0';
+const VERSION = '3.0.0';
 
 const store = new Store(null);
 const auth = new Auth(store, { allowRegistration: ALLOW_REGISTRATION });
@@ -189,25 +189,32 @@ function acceptsGzip(req) {
   return /\bgzip\b/.test(req.headers['accept-encoding'] || '');
 }
 
-const ACCOUNT_WIDGET_TAG = '<script src="/account-widget.js" defer></script>';
-const CLOUD_SAVE_TAG = '<script src="/cloud-save.js" defer></script>';
-const HOME_AUTH_TAG = '<script src="/home-auth.js" defer></script>';
+const ACCOUNT_WIDGET_TAG = '<script src="/account-widget.js?v=3.0.0" defer></script>';
+const CLOUD_SAVE_TAG = '<script src="/cloud-save.js?v=3.0.0" defer></script>';
+const ERROR_REPORT_TAG = '<script src="/error-report.js?v=3.0.0" defer></script>';
+const REWARD_LEDGER_TAG = '<script src="/reward-ledger.js?v=3.0.0" defer></script>';
+const HOME_AUTH_TAG = '<script src="/home-auth.js?v=3.0.0" defer></script>';
 
 function injectionTagsFor(filePath) {
   const tags = [];
   const isHtml = /\.html?$/i.test(filePath);
   if (!isHtml) return tags;
+  tags.push(ERROR_REPORT_TAG);
   if (/(?:^|[\\/])index\.html$/i.test(filePath)) {
     tags.push(HOME_AUTH_TAG);
     return tags;
   }
   if (/(?:^|[\\/])login\.html?$/i.test(filePath)) return tags;
-  tags.push(ACCOUNT_WIDGET_TAG, CLOUD_SAVE_TAG);
+  tags.push(ACCOUNT_WIDGET_TAG, CLOUD_SAVE_TAG, REWARD_LEDGER_TAG);
   if (/(?:^|[\\/])apps[\\/]apex-dusk\.html$/i.test(filePath)) {
     tags.push('<link rel="stylesheet" href="/apex-race.css?v=2.11.0">', '<script src="/apex-race.js?v=2.11.0" defer></script>');
   }
   if (/(?:^|[\\/])lab\.html$/i.test(filePath)) {
-    tags.push('<link rel="stylesheet" href="/lab.css?v=2.12.0">', '<script src="/lab.js?v=2.12.0" defer></script>');
+    tags.push(
+      '<link rel="stylesheet" href="/lab.css?v=3.0.0">',
+      '<script src="/lab-sim.js?v=3.0.0" defer></script>',
+      '<script src="/lab.js?v=3.0.0" defer></script>'
+    );
   }
   if (/(?:^|[\\/])(?:chess|xiangqi)\.html?$/i.test(filePath)) {
     const reviewKey = /xiangqi/i.test(filePath) ? 'xiangqi-review' : 'chess-review';
@@ -528,8 +535,65 @@ async function handle(req, res) {
       return sendJson(req, res, 413, { ok: false, error: '存档不能超过 256KB' });
     }
     const version = clampInt(body.version, 1, 2147483647, 1);
-    const save = await store.upsertGameSave(identity.user.user_id, gameKey, body.data, version);
-    return sendJson(req, res, 200, { ok: true, save });
+    const expectedRevision = body.expectedRevision === undefined || body.expectedRevision === null
+      ? null
+      : clampInt(body.expectedRevision, 0, 2147483647, -1);
+    if (body.expectedRevision !== undefined && expectedRevision < 0) {
+      return sendJson(req, res, 400, { ok: false, error: 'expectedRevision 必须是非负整数' });
+    }
+    try {
+      const save = await store.upsertGameSave(identity.user.user_id, gameKey, body.data, version, expectedRevision);
+      return sendJson(req, res, 200, { ok: true, save });
+    } catch (error) {
+      if (error.code === 'SAVE_REVISION_CONFLICT') {
+        return sendJson(req, res, 409, {
+          ok: false,
+          error: '存档已在其他设备更新，请选择保留本端或云端版本',
+          code: 'SAVE_REVISION_CONFLICT',
+          serverSave: error.serverSave || null
+        });
+      }
+      throw error;
+    }
+  }
+
+  // ---------- 奖励领取幂等账本（领取动作由客户端业务发起，服务端只保证 claimId 不重复） ----------
+  const rewardMatch = pathname.match(/^\/api\/rewards\/([a-z0-9_-]{1,48})\/claim$/i);
+  if (rewardMatch && method === 'POST') {
+    const identity = await auth.authenticate(req, { touch: false });
+    if (identity.kind !== 'user') return sendJson(req, res, 401, { ok: false, error: '请先登录' });
+    if (!limiter.post.take(`reward:${identity.user.user_id}`)) return tooMany(res, req);
+    const body = await readJson(req);
+    const claimId = String(body.claimId || '').trim().slice(0, 120);
+    if (!/^[a-z0-9:._-]{4,120}$/i.test(claimId)) {
+      return sendJson(req, res, 400, { ok: false, error: 'claimId 格式不正确' });
+    }
+    const result = await store.claimReward(identity.user.user_id, rewardMatch[1].toLowerCase(), claimId, body.payload || null);
+    return sendJson(req, res, result.duplicate ? 200 : 201, { ok: true, ...result });
+  }
+
+  // ---------- 前端错误上报 ----------
+  if (pathname === '/api/client-errors' && method === 'POST') {
+    if (!limiter.post.take(`errors:${ip}`)) return tooMany(res, req, 60000);
+    const body = await readJson(req);
+    const message = String(body.message || '').slice(0, 1000);
+    if (!message) return sendJson(req, res, 400, { ok: false, error: '缺少错误信息' });
+    const identity = await auth.authenticate(req, { touch: false }).catch(() => ({ kind: 'anon' }));
+    await store.recordClientEvent({
+      userId: identity.kind === 'user' ? identity.user.user_id : null,
+      eventType: 'web-error',
+      gameKey: /^[a-z0-9_-]{1,48}$/i.test(String(body.gameKey || '')) ? String(body.gameKey) : null,
+      message,
+      detail: {
+        source: String(body.source || '').slice(0, 300),
+        line: Number(body.line) || null,
+        column: Number(body.column) || null,
+        stack: String(body.stack || '').slice(0, 4000),
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 500)
+      },
+      ip
+    });
+    return sendJson(req, res, 202, { ok: true });
   }
 
   // ---------- 玩家 ----------

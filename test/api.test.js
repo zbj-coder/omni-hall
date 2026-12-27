@@ -116,7 +116,7 @@ function makeSseReader(reader) {
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.data.ok, true);
     assert.strictEqual(res.data.driver, 'sqlite');
-    assert.ok(res.data.version.startsWith('2.'));
+    assert.ok(/^[3-9]\./.test(res.data.version), `unexpected version ${res.data.version}`);
   });
 
   await test('安全响应头齐全', async () => {

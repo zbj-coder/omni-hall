@@ -15,6 +15,8 @@
         inflight: false,
         dirty: false,
         revision: 0,
+        serverRevision: 0,
+        conflict: null,
         data: null,
         schemaVersion: 1,
         waiters: [],
@@ -106,6 +108,7 @@
       const localUpdated = local && local.updatedAt ? Date.parse(local.updatedAt) : 0;
       const m = meta(game);
       m.schemaVersion = cloudSave?.version || local?.version || 1;
+      m.serverRevision = Number(cloudSave?.revision || 0);
 
       if (cloudSave?.corrupted) {
         recordError(game, 'cloud-corrupted', '服务端存档 JSON 解析失败，已优先使用本地存档');
@@ -113,7 +116,7 @@
       }
 
       if (cloud && (!local || cloudUpdated >= localUpdated)) {
-        const payload = { data: cloud, version: cloudSave.version, updatedAt: cloudSave.updatedAt };
+        const payload = { data: cloud, version: cloudSave.version, revision: cloudSave.revision, updatedAt: cloudSave.updatedAt };
         writeLocal(game, payload);
         m.data = cloud;
         return cloud;
@@ -122,12 +125,13 @@
       if (local && local.data && localUpdated > cloudUpdated) {
         backupCloud(game, cloudSave);
         const result = await save(game, local.data, local.version || m.schemaVersion || 1, { immediate: true });
+        if (result.conflict) return local.data;
         if (!result.ok) recordError(game, 'local-newer-push', result.error || 'push failed');
         return local.data;
       }
 
       const data = cloud || (local ? local.data : fallback);
-      if (cloud) writeLocal(game, { data: cloud, version: cloudSave.version, updatedAt: cloudSave.updatedAt });
+      if (cloud) writeLocal(game, { data: cloud, version: cloudSave.version, revision: cloudSave.revision, updatedAt: cloudSave.updatedAt });
       m.data = data;
       return data;
     } catch (error) {
@@ -136,14 +140,23 @@
     }
   }
 
-  async function putCloud(game, data, schemaVersion) {
+  async function putCloud(game, data, schemaVersion, expectedRevision = undefined) {
+    const payload = { data, version: Number(schemaVersion) || 1 };
+    if (expectedRevision !== undefined && expectedRevision !== null) payload.expectedRevision = expectedRevision;
     const res = await fetch(`/api/game-saves/${encodeURIComponent(game)}`, {
       method: 'PUT',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ data, version: Number(schemaVersion) || 1 })
+      body: JSON.stringify(payload)
     });
     const json = await res.json().catch(() => ({}));
+    if (res.status === 409 && json.code === 'SAVE_REVISION_CONFLICT') {
+      const error = new Error(json.error || 'save conflict');
+      error.status = 409;
+      error.code = 'SAVE_REVISION_CONFLICT';
+      error.serverSave = json.serverSave || null;
+      throw error;
+    }
     if (!res.ok || json.ok === false) {
       const error = new Error(json.error || `save failed (${res.status})`);
       error.status = res.status;
@@ -163,6 +176,7 @@
       while (m.dirty) {
         const data = m.data;
         const revision = m.revision;
+        const expectedServerRevision = m.serverRevision || 0;
         const schemaVersion = m.schemaVersion || 1;
         const user = await me();
         if (!user) {
@@ -173,19 +187,48 @@
         }
 
         try {
-          const saved = await putCloud(game, data, schemaVersion);
+          const saved = await putCloud(game, data, schemaVersion, expectedServerRevision);
           m.failures = 0;
           if (m.revision === revision) {
             m.dirty = false;
             if (saved) {
               m.schemaVersion = saved.version || schemaVersion;
-              writeLocal(game, { data, version: saved.version, updatedAt: saved.updatedAt });
+              m.serverRevision = Number(saved.revision || m.serverRevision + 1);
+              writeLocal(game, {
+                data,
+                version: saved.version,
+                revision: saved.revision,
+                updatedAt: saved.updatedAt
+              });
             }
           }
           settleWaiters(m, { ok: true, local: false, save: saved });
         } catch (error) {
           m.failures += 1;
           recordError(game, 'save', error);
+          if (error.code === 'SAVE_REVISION_CONFLICT') {
+            m.dirty = false;
+            m.conflict = {
+              localData: data,
+              localUpdatedAt: new Date().toISOString(),
+              serverSave: error.serverSave
+            };
+            writeLocal(game, {
+              data,
+              version: schemaVersion,
+              revision: `conflict-${expectedServerRevision}`,
+              updatedAt: new Date().toISOString(),
+              conflict: true
+            });
+            try {
+              localStorage.setItem(`${localKey(game)}:conflict`, JSON.stringify(m.conflict));
+            } catch (_) { /* 冲突副本失败不阻断 */ }
+            window.dispatchEvent(new CustomEvent('qilu-save-conflict', {
+              detail: { game, ...m.conflict }
+            }));
+            settleWaiters(m, { ok: false, conflict: true, error: error.message, serverSave: error.serverSave });
+            return { ok: false, conflict: true, error: error.message, serverSave: error.serverSave };
+          }
           const retryable = !error.status || error.status === 408 || error.status === 429 || error.status >= 500;
           if (retryable && m.failures <= 3) {
             await new Promise(resolve => setTimeout(resolve, 700 * m.failures));
@@ -227,7 +270,12 @@
     m.revision += 1;
     m.schemaVersion = Number(version) || m.schemaVersion || 1;
     m.dirty = true;
-    writeLocal(game, { data, version: m.schemaVersion, updatedAt: new Date().toISOString() });
+    writeLocal(game, {
+      data,
+      version: m.schemaVersion,
+      revision: m.serverRevision,
+      updatedAt: new Date().toISOString()
+    });
 
     const completion = new Promise(resolve => m.waiters.push(resolve));
     if (options.immediate) {
@@ -240,6 +288,54 @@
     return completion;
   }
 
+  async function resolveConflict(game, choice) {
+    const m = meta(game);
+    const conflict = m.conflict;
+    if (!conflict) return { ok: false, error: '没有待处理冲突' };
+    if (choice === 'server') {
+      const serverSave = conflict.serverSave;
+      const data = serverSave?.data || null;
+      m.data = data;
+      m.serverRevision = Number(serverSave?.revision || m.serverRevision);
+      m.schemaVersion = Number(serverSave?.version || m.schemaVersion || 1);
+      m.conflict = null;
+      m.dirty = false;
+      writeLocal(game, {
+        data,
+        version: m.schemaVersion,
+        revision: m.serverRevision,
+        updatedAt: serverSave?.updatedAt || new Date().toISOString()
+      });
+      try { localStorage.removeItem(`${localKey(game)}:conflict`); } catch (_) { /* ignore */ }
+      window.dispatchEvent(new CustomEvent('qilu-save-resolved', { detail: { game, choice } }));
+      return { ok: true, choice, data };
+    }
+    if (choice === 'local') {
+      const data = conflict.localData;
+      m.data = data;
+      m.conflict = null;
+      m.dirty = false;
+      const saved = await putCloud(game, data, m.schemaVersion || 1, undefined);
+      if (saved) {
+        m.serverRevision = Number(saved.revision || m.serverRevision + 1);
+        writeLocal(game, {
+          data,
+          version: saved.version,
+          revision: saved.revision,
+          updatedAt: saved.updatedAt
+        });
+      }
+      try { localStorage.removeItem(`${localKey(game)}:conflict`); } catch (_) { /* ignore */ }
+      window.dispatchEvent(new CustomEvent('qilu-save-resolved', { detail: { game, choice, save: saved } }));
+      return { ok: true, choice, data, save: saved };
+    }
+    return { ok: false, error: 'choice 必须是 local 或 server' };
+  }
+
+  function getConflict(game) {
+    return meta(game).conflict;
+  }
+
   window.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       for (const [game, m] of games) {
@@ -248,5 +344,5 @@
     }
   });
 
-  window.QiluCloudSave = { me, load, save, flush, readLocal, writeLocal };
+  window.QiluCloudSave = { me, load, save, flush, resolveConflict, getConflict, readLocal, writeLocal };
 })();

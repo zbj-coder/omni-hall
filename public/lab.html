@@ -78,6 +78,20 @@
           <div><span>状态</span><b id="chemState">等待试剂</b></div>
           <div><span>气泡</span><b id="chemBubbles">无</b></div>
         </div>
+        <div class="vessel-state" id="vesselState">
+          <b>容器定量状态</b>
+          <span id="vesselVolume">液体 0 mL</span>
+          <span id="vesselAmount">溶质/固体 0 mmol</span>
+          <span id="vesselGas">气体 0 mL · 气囊 0 mL</span>
+          <span id="vesselPh">pH 7</span>
+        </div>
+        <div class="vessel-actions">
+          <button type="button" id="connectBagBtn">连接气囊</button>
+          <button type="button" id="bubbleLimeBtn">导入石灰水</button>
+          <button type="button" id="runSimBtn">运行定量反应</button>
+          <button type="button" id="reportBtn">实验报告</button>
+        </div>
+        <pre class="sim-report hidden" id="simReport"></pre>
         <div class="burner" id="burner"><i></i></div>
         <div class="beaker-wrap">
           <div class="beaker">
