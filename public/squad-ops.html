@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>小队交锋 · SQUAD OPS</title>
-  <link rel="stylesheet" href="/squad-ops.css">
+  <link rel="stylesheet" href="/squad-ops.css?v=2.4.3">
 </head>
 <body>
   <main class="ops-app">
@@ -21,9 +21,9 @@
     <section class="lobby" id="lobby">
       <div class="hero-strip">
         <div>
-          <p class="kicker">AI SQUAD BATTLES · v2.3</p>
-          <h2>选枪、选图、选模式，打完结算经验金币与排位分</h2>
-          <p>当前为本地 AI 对战：支持 10 人个人战、5v5、单挑、3v3 与拼刀；真人实时联机需要额外的战斗同步服务器。</p>
+          <p class="kicker">AI SQUAD BATTLES · 3D v2.4</p>
+          <h2>第一人称 3D 枪战、检视动作、瞄具与 7 张战场</h2>
+          <p>当前为本地 AI 对战：支持 10 人个人战、5v5、单挑、3v3 与拼刀；右键开镜，F 检视枪械，真人实时联机需要额外的战斗同步服务器。</p>
         </div>
         <div class="rank-card">
           <span id="rankTier">青铜</span>
@@ -48,8 +48,9 @@
           <label>当前皮肤
             <select id="skinSelect"></select>
           </label>
+          <button class="settings-open" id="settingsBtn" type="button">⚙ 操作与准星设置</button>
           <button class="primary big" id="startBtn">开始战斗</button>
-          <div class="setup-note">WASD 移动 · 鼠标瞄准/射击 · R 换弹 · Shift 冲刺 · Esc 暂停</div>
+          <div class="setup-note">WASD 移动 · 点击画面锁定鼠标瞄准/左键射击 · 按住右键开镜 · F 检视 · R 换弹 · Shift 冲刺 · Esc 释放鼠标并暂停</div>
         </aside>
       </div>
 
@@ -71,16 +72,30 @@
         <div class="timer" id="timer">05:00</div>
         <div class="score-box red"><span id="teamRed">红队 0</span><small id="playerKda">0/0/0</small></div>
       </div>
-      <canvas id="gameCanvas" width="1000" height="620"></canvas>
+      <div class="canvas-wrap">
+        <canvas id="gameCanvas" width="1000" height="620"></canvas>
+        <div class="ads-layer hidden" id="adsLayer" data-optic="dot">
+          <i class="ads-ring"></i><i class="ads-dot"></i>
+        </div>
+        <div class="fps-crosshair" id="fpsCrosshair"><i></i><i></i><i></i><i></i></div>
+        <div class="respawn-layer hidden" id="respawnLayer">
+          <b id="respawnCount">3</b><span>秒后重返战场</span>
+        </div>
+        <div class="fps-hint">右键开镜 · F 检视武器</div>
+      </div>
       <div class="hud-bottom">
         <div class="health"><i id="hpBar"></i><span id="hpText">100</span></div>
-        <div class="ammo"><b id="ammoText">30/30</b><span id="weaponName">突击步枪</span></div>
+        <div class="ammo">
+          <img id="weaponArt" class="ammo-art" alt="">
+          <div><b id="ammoText">30/30</b><span id="weaponName">突击步枪</span></div>
+        </div>
         <div class="killfeed" id="killFeed"></div>
       </div>
       <div class="pause-layer hidden" id="pauseLayer">
         <div class="result-card">
           <h3>已暂停</h3>
           <button class="primary" id="resumeBtn">继续</button>
+          <button id="pauseSettingsBtn">操作与准星设置</button>
           <button id="quitBtn">返回大厅</button>
         </div>
       </div>
@@ -98,9 +113,51 @@
       </div>
     </section>
 
+    <div class="settings-layer hidden" id="settingsLayer">
+      <div class="settings-card">
+        <div class="settings-head">
+          <div><p class="kicker">CONTROL & RETICLE</p><h3>操作与准星设置</h3></div>
+          <button id="closeSettingsBtn" type="button">×</button>
+        </div>
+        <div class="settings-grid">
+          <label>鼠标灵敏度 <b id="setSensVal">1.00×</b>
+            <input id="setSens" type="range" min="0.3" max="2.5" step="0.05" value="1">
+          </label>
+          <label>开镜灵敏度 <b id="setAdsSensVal">0.65×</b>
+            <input id="setAdsSens" type="range" min="0.15" max="1.4" step="0.05" value=".65">
+          </label>
+          <label>第一人称视野 <b id="setFovVal">70°</b>
+            <input id="setFov" type="range" min="60" max="88" step="1" value="70">
+          </label>
+          <label>准星样式
+            <select id="setCrossStyle">
+              <option value="cross">十字</option>
+              <option value="dot">圆点</option>
+              <option value="circle">圆环</option>
+            </select>
+          </label>
+          <label>准星颜色
+            <input id="setCrossColor" type="color" value="#d2f5ff">
+          </label>
+          <label>准星大小 <b id="setCrossSizeVal">1.00×</b>
+            <input id="setCrossSize" type="range" min="0.7" max="1.8" step="0.05" value="1">
+          </label>
+          <label class="check-line"><input id="setTracers" type="checkbox" checked> 显示弹道曳光</label>
+        </div>
+        <div class="settings-tip">进入战斗后点击画面会锁定鼠标；按 Esc 释放鼠标并暂停。设置随账号云存档同步。</div>
+        <div class="settings-actions">
+          <button id="resetSettingsBtn" type="button">恢复默认</button>
+          <button class="primary" id="settingsDoneBtn" type="button">完成</button>
+        </div>
+      </div>
+    </div>
+
     <div class="toast" id="toast"></div>
   </main>
   <script src="/cloud-save.js" defer></script>
-  <script src="/squad-ops.js" defer></script>
+  <script src="/vendor/three.min.js" defer></script>
+  <script src="/vendor/GLTFLoader.js" defer></script>
+  <script src="/squad-3d.js?v=2.4.3" defer></script>
+  <script src="/squad-ops.js?v=2.4.3" defer></script>
 </body>
 </html>

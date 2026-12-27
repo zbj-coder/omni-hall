@@ -40,7 +40,7 @@ const MAX_BODY = Number(process.env.MAX_BODY || 1.5 * 1024 * 1024);
 const ADMIN_TOKEN = String(process.env.ADMIN_TOKEN || '').trim();
 const ALLOWED_ORIGIN = process.env.CORS_ORIGIN || '';
 const ALLOW_REGISTRATION = String(process.env.ALLOW_REGISTRATION || '1') !== '0';
-const VERSION = '2.3.0';
+const VERSION = '2.4.0';
 
 const store = new Store(null);
 const auth = new Auth(store, { allowRegistration: ALLOW_REGISTRATION });

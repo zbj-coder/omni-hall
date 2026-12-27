@@ -20,6 +20,16 @@
     { id: 'carbine', name: '星尘卡宾', type: '能量步枪', xp: 3200, price: 11000, dmg: 31, rate: .095, mag: 36, reload: 1.4, spread: .035, range: 760, pellets: 1 },
     { id: 'cannon', name: '黄昏主炮', type: '传说重武器', xp: 4300, price: 15000, dmg: 74, rate: .48, mag: 10, reload: 2.2, spread: .055, range: 820, pellets: 2 }
   ];
+  const SIGHT_BY_WEAPON = {
+    pistol: 'reddot', revolver: 'reddot', smg: 'holo', rifle: 'holo', carbine: 'holo',
+    shotgun: 'reddot', dmr: 'scope', lmg: 'holo', sniper: 'precision', cannon: 'scope'
+  };
+  WEAPONS.forEach((w) => {
+    w.art = `/assets/squad-ops/portraits/${w.id}.webp`;
+    w.model = w.id;
+    w.sight = SIGHT_BY_WEAPON[w.id] || 'reddot';
+  });
+
   const SKINS = [
     { id: 'default', name: '霓虹蓝', rarity: '普通', color: '#55d7ff' },
     { id: 'crimson', name: '赤红协议', rarity: '普通', color: '#ff5d7a' },
@@ -48,7 +58,20 @@
   ];
   const BOT_NAMES = ['夜枭','脉冲','灰鲨','Luna','K-07','北冕','赤狐','回声','钛狼','星砂','乌鸦','白噪'];
 
-  const defaultState = () => ({ xp: 0, coins: 1200, rp: 1000, wins: 0, losses: 0, kills: 0, owned: ['pistol'], selected: 'pistol', skins: ['default'], skin: 'default', history: [] });
+  const DEFAULT_SETTINGS = {
+    sensitivity: 1,
+    adsSensitivity: .65,
+    fov: 70,
+    crossColor: '#d2f5ff',
+    crossSize: 1,
+    crossStyle: 'cross',
+    tracers: true
+  };
+  const defaultState = () => ({
+    xp: 0, coins: 1200, rp: 1000, wins: 0, losses: 0, kills: 0,
+    owned: ['pistol'], selected: 'pistol', skins: ['default'], skin: 'default',
+    settings: { ...DEFAULT_SETTINGS }, history: []
+  });
   let save = defaultState();
   let selectedMode = 'team5', selectedMap = 0, difficulty = 3;
   let toastTimer;
@@ -71,6 +94,61 @@
     if (window.QiluCloudSave) QiluCloudSave.save(SAVE_KEY, save, 1);
   }
 
+  function applySettings() {
+    const s = { ...DEFAULT_SETTINGS, ...(save.settings || {}) };
+    save.settings = s;
+    const cross = $('#fpsCrosshair');
+    if (cross) {
+      cross.style.setProperty('--cross-color', s.crossColor);
+      cross.style.setProperty('--cross-scale', String(s.crossSize));
+      cross.dataset.style = s.crossStyle;
+    }
+    const map = {
+      setSens: [s.sensitivity, v => `${Number(v).toFixed(2)}×`],
+      setAdsSens: [s.adsSensitivity, v => `${Number(v).toFixed(2)}×`],
+      setFov: [s.fov, v => `${Math.round(v)}°`],
+      setCrossColor: [s.crossColor, v => v],
+      setCrossSize: [s.crossSize, v => `${Number(v).toFixed(2)}×`],
+      setCrossStyle: [s.crossStyle, v => ({ cross: '十字', dot: '圆点', circle: '圆环' }[v] || v)]
+    };
+    for (const [id, [value, format]] of Object.entries(map)) {
+      const input = $(`#${id}`);
+      const label = $(`#${id}Val`);
+      if (input) input.value = value;
+      if (label) label.textContent = format(value);
+    }
+    const tracers = $('#setTracers');
+    if (tracers) tracers.checked = !!s.tracers;
+  }
+
+  function bindSettings() {
+    const open = () => { applySettings(); $('#settingsLayer').classList.remove('hidden'); };
+    $('#settingsBtn')?.addEventListener('click', open);
+    $('#pauseSettingsBtn')?.addEventListener('click', open);
+    $('#closeSettingsBtn')?.addEventListener('click', () => $('#settingsLayer').classList.add('hidden'));
+    $('#settingsDoneBtn')?.addEventListener('click', () => $('#settingsLayer').classList.add('hidden'));
+    $('#resetSettingsBtn')?.addEventListener('click', () => {
+      save.settings = { ...DEFAULT_SETTINGS };
+      applySettings(); persist(); toast('已恢复默认设置');
+    });
+    const bind = (id, key, isCheckbox = false) => {
+      $(`#${id}`)?.addEventListener('input', (e) => {
+        const el = e.target;
+        let value = isCheckbox ? el.checked : el.value;
+        if (['sensitivity', 'adsSensitivity', 'fov', 'crossSize'].includes(key)) value = Number(value);
+        save.settings[key] = value;
+        applySettings(); persist();
+      });
+    };
+    bind('setSens', 'sensitivity');
+    bind('setAdsSens', 'adsSensitivity');
+    bind('setFov', 'fov');
+    bind('setCrossColor', 'crossColor');
+    bind('setCrossSize', 'crossSize');
+    bind('setCrossStyle', 'crossStyle');
+    bind('setTracers', 'tracers', true);
+  }
+
   function render() {
     $('#xpVal').textContent = save.xp;
     $('#coinVal').textContent = save.coins;
@@ -83,7 +161,9 @@
       const owned = save.owned.includes(w.id);
       const canXp = save.xp >= w.xp;
       return `<button class="weapon-card ${save.selected === w.id ? 'selected' : ''} ${owned ? '' : 'locked'}" data-weapon="${w.id}">
-        <span class="wtype">${w.type}</span><b>${w.name}</b>
+        <span class="wtype">${w.type}</span>
+        <img class="weapon-art" src="${w.art}" alt="${w.name}立绘" loading="lazy">
+        <b>${w.name}</b>
         <small>伤害 ${w.dmg}${w.pellets > 1 ? `×${w.pellets}` : ''} · 弹匣 ${w.mag} · 射速 ${(60 / w.rate).toFixed(0)}/分</small>
         <div class="${owned ? 'use' : 'price'}">${owned ? (save.selected === w.id ? '已装备' : '点击装备') : (canXp ? `${w.price} 金币购买` : `${w.xp} 经验 / ${w.price} 金币`)}</div>
       </button>`;
@@ -138,10 +218,11 @@
   };
 
   /* ---------------- 战斗引擎 ---------------- */
-  const canvas = $('#gameCanvas'), ctx = canvas.getContext('2d');
+  const canvas = $('#gameCanvas');
   const W = 1000, H = 620;
   const keys = {}, mouse = { x: 500, y: 300, down: false };
-  let game = null, raf = 0, lastT = 0;
+  const ads = { active: false };
+  let game = null, raf = 0, lastT = 0, frameDt = .016;
 
   function spawnPoints(team) {
     const left = [{ x: 54, y: 110 }, { x: 54, y: 230 }, { x: 54, y: 350 }, { x: 54, y: 470 }, { x: 90, y: 560 }];
@@ -186,7 +267,16 @@
     $('#lobby').classList.add('hidden'); $('#battle').classList.remove('hidden');
     $('#resultLayer').classList.add('hidden'); $('#pauseLayer').classList.add('hidden');
     $('#objective').textContent = `目标 ${mode.target} 杀`;
-    cancelAnimationFrame(raf); lastT = performance.now(); raf = requestAnimationFrame(loop);
+    $('#adsLayer').classList.add('hidden');
+    cancelAnimationFrame(raf); lastT = performance.now();
+    if (window.Squad3D) {
+      window.Squad3D.start(canvas, {
+        mapIndex: selectedMap,
+        mapBlocks: MAPS[selectedMap].blocks,
+        W, H
+      });
+    }
+    raf = requestAnimationFrame(loop);
   }
 
   function rects() { return MAPS[selectedMap].blocks.map(([x, y, w, h]) => ({ x, y, w, h })); }
@@ -286,8 +376,9 @@
     if (e.mag <= 0) return;
     e.mag--; e.fireCd = w.rate; e.muzzle = .055;
     const pellets = w.pellets || 1;
+    const adsMul = e.isPlayer && window.Squad3D ? window.Squad3D.adsFactor() : 1;
     for (let i = 0; i < pellets; i++) {
-      const a = angle + rand(-w.spread, w.spread);
+      const a = angle + rand(-w.spread * adsMul, w.spread * adsMul);
       const dx = Math.cos(a), dy = Math.sin(a);
       const wallD = wallDistance(e.x, e.y, dx, dy, w.range);
       let hitT = wallD, hit = null;
@@ -387,6 +478,24 @@
     $('#hpText').textContent = p.respawn > 0 ? `${Math.ceil(p.respawn)}s 后重生` : Math.max(0, Math.ceil(p.hp));
     $('#ammoText').textContent = p.reload > 0 ? '换弹中' : `${p.mag}/${p.weapon.mag}`;
     $('#weaponName').textContent = game.mode.knife ? '战术匕首' : p.weapon.name;
+    const weaponArt = $('#weaponArt');
+    if (weaponArt) {
+      weaponArt.src = game.mode.knife ? '' : p.weapon.art;
+      weaponArt.style.visibility = game.mode.knife ? 'hidden' : 'visible';
+    }
+    const adsLayer = $('#adsLayer');
+    if (adsLayer) {
+      const scoped = ads.active && p.respawn <= 0 && !game.mode.knife;
+      adsLayer.classList.toggle('hidden', !scoped);
+      adsLayer.dataset.optic = ['dmr', 'sniper'].includes(p.weapon.id) ? 'scope' : 'dot';
+    }
+    const respawnLayer = $('#respawnLayer');
+    if (respawnLayer) {
+      respawnLayer.classList.toggle('hidden', p.respawn <= 0);
+      const count = $('#respawnCount');
+      if (count) count.textContent = Math.ceil(p.respawn);
+    }
+    $('#fpsCrosshair')?.classList.toggle('hidden', p.respawn > 0);
     $('#teamBlue').textContent = game.mode.team ? `蓝队 ${game.blueKills}` : `我的击杀 ${game.playerKills}`;
     $('#teamRed').textContent = game.mode.team ? `红队 ${game.redKills}` : `目标 ${game.mode.target}`;
     $('#playerKda').textContent = `${p.kills} 杀 / ${p.deaths} 亡`;
@@ -395,53 +504,28 @@
     $('#killFeed').innerHTML = game.feed.map(f => `<div style="color:${f.color}">${f.text}</div>`).join('');
   }
 
-  function draw() {
-    ctx.clearRect(0, 0, W, H);
-    const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#101a31'); bg.addColorStop(1, '#080d1a');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(120,160,255,.08)'; ctx.lineWidth = 1;
-    for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-    for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-    for (const r of rects()) {
-      ctx.fillStyle = '#1b2742'; ctx.strokeStyle = 'rgba(130,170,255,.28)'; ctx.lineWidth = 2;
-      ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeRect(r.x, r.y, r.w, r.h);
-      ctx.strokeStyle = 'rgba(255,255,255,.05)';
-      for (let x = r.x + 12; x < r.x + r.w; x += 24) { ctx.beginPath(); ctx.moveTo(x, r.y + 5); ctx.lineTo(x, r.y + r.h - 5); ctx.stroke(); }
-    }
-    for (const tr of game.tracers) {
-      ctx.strokeStyle = tr.color; ctx.globalAlpha = clamp(tr.life / .09, 0, 1); ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke(); ctx.globalAlpha = 1;
-    }
-    for (const e of game.entities) {
-      if (e.respawn > 0) continue;
-      const color = e.isPlayer ? SKINS.find(s => s.id === save.skin)?.color || '#55d7ff' : e.team === 'blue' ? '#6dffb0' : e.team === 'red' ? '#ff5d7a' : '#ffd166';
-      ctx.save(); ctx.translate(e.x, e.y);
-      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(3, 5, 17, 11, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.rotate(e.angle);
-      ctx.fillStyle = '#0b1020'; ctx.strokeStyle = color; ctx.lineWidth = 3;
-      ctx.fillRect(8, -4, e.weapon.id === 'sniper' ? 28 : 20, 8); ctx.strokeRect(8, -4, e.weapon.id === 'sniper' ? 28 : 20, 8);
-      if (e.muzzle > 0) { ctx.fillStyle = '#ffe69a'; ctx.beginPath(); ctx.arc(31, 0, 7, 0, Math.PI * 2); ctx.fill(); }
-      ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fillStyle = e.hitFlash > 0 ? '#fff' : color; ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#10172a'; ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(e.x - 18, e.y - 27, 36, 5);
-      ctx.fillStyle = color; ctx.fillRect(e.x - 18, e.y - 27, 36 * clamp(e.hp / 100, 0, 1), 5);
-      if (e.isPlayer) { ctx.fillStyle = '#fff'; ctx.font = '900 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText('你', e.x, e.y - 34); ctx.textAlign = 'left'; }
-    }
-    const p = game.entities[0];
-    if (p.respawn > 0) {
-      ctx.fillStyle = 'rgba(3,6,14,.55)'; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#fff'; ctx.font = '900 34px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText(`${Math.ceil(p.respawn)} 秒后重返战场`, W / 2, H / 2); ctx.textAlign = 'left';
-    }
+  function draw(dt) {
+    if (!window.Squad3D || !game) return;
+    const skinColor = SKINS.find(s => s.id === save.skin)?.color || '#55d7ff';
+    window.Squad3D.render(game, {
+      canvas,
+      dt,
+      ads: ads.active,
+      skinColor,
+      fov: save.settings.fov,
+      showTracers: save.settings.tracers,
+      mapIndex: selectedMap,
+      mapBlocks: MAPS[selectedMap].blocks,
+      W,
+      H
+    });
   }
 
   function loop(t) {
     if (!game || game.ended) return;
-    const dt = Math.min(.033, (t - lastT) / 1000); lastT = t;
+    const dt = Math.min(.033, (t - lastT) / 1000); lastT = t; frameDt = dt;
     if (!game.paused) update(dt);
-    draw();
+    draw(dt);
     raf = requestAnimationFrame(loop);
   }
   function checkEnd() {
@@ -460,7 +544,9 @@
   }
   function finish(win) {
     if (game.ended) return;
-    game.ended = true; cancelAnimationFrame(raf); mouse.down = false;
+    game.ended = true; cancelAnimationFrame(raf); mouse.down = false; ads.active = false;
+    document.exitPointerLock?.();
+    $('#adsLayer')?.classList.add('hidden');
     const p = game.entities[0];
     const kills = p.kills;
     const xp = Math.round(70 + kills * 22 + (win ? 130 : 35) + difficulty * 18);
@@ -481,7 +567,10 @@
     render();
   }
   function quitToLobby() {
-    game = null; cancelAnimationFrame(raf);
+    game = null; cancelAnimationFrame(raf); mouse.down = false; ads.active = false;
+    document.exitPointerLock?.();
+    window.Squad3D?.stop();
+    $('#adsLayer')?.classList.add('hidden');
     $('#battle').classList.add('hidden'); $('#lobby').classList.remove('hidden'); render();
   }
 
@@ -489,31 +578,67 @@
   $('#againBtn').onclick = startMatch;
   $('#backLobbyBtn').onclick = quitToLobby;
   $('#quitBtn').onclick = quitToLobby;
-  $('#resumeBtn').onclick = () => { if (game) { game.paused = false; $('#pauseLayer').classList.add('hidden'); lastT = performance.now(); } };
+  $('#resumeBtn').onclick = () => {
+    if (game) {
+      game.paused = false; $('#pauseLayer').classList.add('hidden'); lastT = performance.now();
+      canvas.requestPointerLock?.().catch?.(() => {});
+    }
+  };
   $('#difficulty').oninput = (e) => { difficulty = Number(e.target.value); $('#diffLabel').textContent = `AI 难度 · ${difficulty} 阶`; };
   window.addEventListener('keydown', (e) => {
     keys[e.code] = true;
     if (e.code === 'Escape' && game && !game.ended) {
       game.paused = !game.paused;
       $('#pauseLayer').classList.toggle('hidden', !game.paused);
+      if (game.paused) document.exitPointerLock?.();
       lastT = performance.now();
     }
   });
   window.addEventListener('keyup', (e) => keys[e.code] = false);
   canvas.addEventListener('mousemove', (e) => {
+    if (document.pointerLockElement === canvas && game && game.entities[0]) {
+      const p = game.entities[0];
+      if (p.respawn <= 0) {
+        const adsMix = window.Squad3D?.adsValue ? window.Squad3D.adsValue() : 0;
+        const sens = save.settings.sensitivity * (1 - adsMix * (1 - save.settings.adsSensitivity));
+        p.angle += e.movementX * .00215 * sens;
+        mouse.x = p.x + Math.cos(p.angle) * 120;
+        mouse.y = p.y + Math.sin(p.angle) * 120;
+      }
+      return;
+    }
+    if (window.Squad3D) {
+      const hit = window.Squad3D.pointerToWorld(e.clientX, e.clientY, canvas);
+      if (hit) { mouse.x = hit.x; mouse.y = hit.y; return; }
+    }
     const r = canvas.getBoundingClientRect();
     mouse.x = (e.clientX - r.left) * W / r.width; mouse.y = (e.clientY - r.top) * H / r.height;
   });
-  canvas.addEventListener('mousedown', () => { mouse.down = true; });
-  window.addEventListener('mouseup', () => { mouse.down = false; });
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 0) {
+      mouse.down = true;
+      if (game && !game.paused && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+        canvas.requestPointerLock().catch?.(() => {});
+      }
+    }
+    if (e.button === 2) ads.active = true;
+  });
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 0) mouse.down = false;
+    if (e.button === 2) ads.active = false;
+  });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
+  window.addEventListener('blur', () => { mouse.down = false; ads.active = false; });
 
   async function boot() {
+    bindSettings();
     if (window.QiluCloudSave) {
       const cloud = await QiluCloudSave.load(SAVE_KEY, defaultState());
       save = Object.assign(defaultState(), cloud || {});
+      save.settings = { ...DEFAULT_SETTINGS, ...(cloud?.settings || {}) };
       if (!Array.isArray(save.owned) || !save.owned.includes('pistol')) save.owned = ['pistol', ...(save.owned || [])];
     }
+    applySettings();
     render();
   }
   boot();
