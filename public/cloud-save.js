@@ -5,6 +5,24 @@
 
   const authCache = { at: 0, user: null, promise: null };
   const localKey = (game) => `qilu-save:${game}`;
+  const errorKey = 'qilu-cloud-save-errors';
+  const games = new Map();
+
+  function meta(game) {
+    if (!games.has(game)) {
+      games.set(game, {
+        timer: null,
+        inflight: false,
+        dirty: false,
+        revision: 0,
+        data: null,
+        schemaVersion: 1,
+        waiters: [],
+        failures: 0
+      });
+    }
+    return games.get(game);
+  }
 
   async function me(force = false) {
     const now = Date.now();
@@ -26,11 +44,50 @@
     try {
       const raw = localStorage.getItem(localKey(game));
       return raw ? JSON.parse(raw) : null;
-    } catch (_) { return null; }
+    } catch (error) {
+      recordError(game, 'local-read', error);
+      return null;
+    }
   }
 
   function writeLocal(game, payload) {
-    try { localStorage.setItem(localKey(game), JSON.stringify(payload)); } catch (_) {}
+    try {
+      localStorage.setItem(localKey(game), JSON.stringify(payload));
+      return true;
+    } catch (error) {
+      recordError(game, 'local-write', error);
+      return false;
+    }
+  }
+
+  function backupCloud(game, save) {
+    try {
+      if (save && save.data) {
+        localStorage.setItem(`${localKey(game)}:cloud-backup`, JSON.stringify({
+          data: save.data,
+          version: save.version,
+          updatedAt: save.updatedAt,
+          backedUpAt: new Date().toISOString()
+        }));
+      }
+    } catch (_) { /* 备份失败不阻断主流程 */ }
+  }
+
+  function recordError(game, type, error) {
+    try {
+      const list = JSON.parse(localStorage.getItem(errorKey) || '[]');
+      list.unshift({
+        game, type,
+        message: String(error && (error.message || error) || error),
+        at: new Date().toISOString()
+      });
+      localStorage.setItem(errorKey, JSON.stringify(list.slice(0, 20)));
+    } catch (_) { /* 忽略日志写入失败 */ }
+  }
+
+  function settleWaiters(m, result) {
+    const waiters = m.waiters.splice(0);
+    waiters.forEach(resolve => resolve(result));
   }
 
   async function load(game, fallback = null) {
@@ -40,52 +97,156 @@
     try {
       const res = await fetch(`/api/game-saves/${encodeURIComponent(game)}`, { credentials: 'include' });
       if (res.status === 401) return local ? local.data : fallback;
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok || json.ok === false) throw new Error(json.error || 'load failed');
-      const cloud = json.save && json.save.data;
-      const cloudUpdated = json.save ? Date.parse(json.save.updatedAt || 0) : 0;
+
+      const cloudSave = json.save;
+      const cloud = cloudSave && cloudSave.data;
+      const cloudUpdated = cloudSave ? Date.parse(cloudSave.updatedAt || 0) : 0;
       const localUpdated = local && local.updatedAt ? Date.parse(local.updatedAt) : 0;
+      const m = meta(game);
+      m.schemaVersion = cloudSave?.version || local?.version || 1;
+
+      if (cloudSave?.corrupted) {
+        recordError(game, 'cloud-corrupted', '服务端存档 JSON 解析失败，已优先使用本地存档');
+        return local?.data || fallback;
+      }
+
       if (cloud && (!local || cloudUpdated >= localUpdated)) {
-        const payload = { data: cloud, version: json.save.version, updatedAt: json.save.updatedAt };
+        const payload = { data: cloud, version: cloudSave.version, updatedAt: cloudSave.updatedAt };
         writeLocal(game, payload);
+        m.data = cloud;
         return cloud;
       }
+
       if (local && local.data && localUpdated > cloudUpdated) {
-        await save(game, local.data, local.version || 1);
+        backupCloud(game, cloudSave);
+        const result = await save(game, local.data, local.version || m.schemaVersion || 1, { immediate: true });
+        if (!result.ok) recordError(game, 'local-newer-push', result.error || 'push failed');
         return local.data;
       }
-      return cloud || (local ? local.data : fallback);
-    } catch (_) {
+
+      const data = cloud || (local ? local.data : fallback);
+      if (cloud) writeLocal(game, { data: cloud, version: cloudSave.version, updatedAt: cloudSave.updatedAt });
+      m.data = data;
+      return data;
+    } catch (error) {
+      recordError(game, 'load', error);
       return local ? local.data : fallback;
     }
   }
 
-  let timers = new Map();
-  function save(game, data, version = 1) {
-    const payload = { data, version: Number(version) || 1, updatedAt: new Date().toISOString() };
-    writeLocal(game, payload);
-    clearTimeout(timers.get(game));
-    return new Promise((resolve) => {
-      const timer = setTimeout(async () => {
-        timers.delete(game);
-        const user = await me();
-        if (!user) return resolve({ ok: false, local: true });
-        try {
-          const res = await fetch(`/api/game-saves/${encodeURIComponent(game)}`, {
-            method: 'PUT',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ data, version: payload.version })
-          });
-          const json = await res.json().catch(() => ({}));
-          resolve({ ok: res.ok && json.ok !== false, local: false, save: json.save });
-        } catch (_) {
-          resolve({ ok: false, local: true });
-        }
-      }, 350);
-      timers.set(game, timer);
+  async function putCloud(game, data, schemaVersion) {
+    const res = await fetch(`/api/game-saves/${encodeURIComponent(game)}`, {
+      method: 'PUT',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data, version: Number(schemaVersion) || 1 })
     });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || json.ok === false) {
+      const error = new Error(json.error || `save failed (${res.status})`);
+      error.status = res.status;
+      throw error;
+    }
+    return json.save;
   }
 
-  window.QiluCloudSave = { me, load, save, readLocal, writeLocal };
+  async function flush(game) {
+    const m = meta(game);
+    clearTimeout(m.timer);
+    m.timer = null;
+    if (m.inflight || !m.dirty) return { ok: true, skipped: true };
+
+    m.inflight = true;
+    try {
+      while (m.dirty) {
+        const data = m.data;
+        const revision = m.revision;
+        const schemaVersion = m.schemaVersion || 1;
+        const user = await me();
+        if (!user) {
+          m.dirty = true;
+          m.failures += 1;
+          settleWaiters(m, { ok: false, local: true, error: 'not logged in' });
+          return { ok: false, local: true };
+        }
+
+        try {
+          const saved = await putCloud(game, data, schemaVersion);
+          m.failures = 0;
+          if (m.revision === revision) {
+            m.dirty = false;
+            if (saved) {
+              m.schemaVersion = saved.version || schemaVersion;
+              writeLocal(game, { data, version: saved.version, updatedAt: saved.updatedAt });
+            }
+          }
+          settleWaiters(m, { ok: true, local: false, save: saved });
+        } catch (error) {
+          m.failures += 1;
+          recordError(game, 'save', error);
+          const retryable = !error.status || error.status === 408 || error.status === 429 || error.status >= 500;
+          if (retryable && m.failures <= 3) {
+            await new Promise(resolve => setTimeout(resolve, 700 * m.failures));
+            continue;
+          }
+          settleWaiters(m, { ok: false, local: true, error: error.message });
+          scheduleRetry(game);
+          return { ok: false, local: true, error: error.message };
+        }
+      }
+      return { ok: true, local: false };
+    } finally {
+      m.inflight = false;
+      if (m.dirty && !m.timer) scheduleFlush(game, 1200);
+    }
+  }
+
+  function scheduleFlush(game, delay = 350) {
+    const m = meta(game);
+    clearTimeout(m.timer);
+    m.timer = setTimeout(() => {
+      m.timer = null;
+      flush(game);
+    }, delay);
+  }
+
+  function scheduleRetry(game) {
+    const m = meta(game);
+    if (m.timer || !m.dirty) return;
+    m.timer = setTimeout(() => {
+      m.timer = null;
+      flush(game);
+    }, 5000);
+  }
+
+  function save(game, data, version = 1, options = {}) {
+    const m = meta(game);
+    m.data = data;
+    m.revision += 1;
+    m.schemaVersion = Number(version) || m.schemaVersion || 1;
+    m.dirty = true;
+    writeLocal(game, { data, version: m.schemaVersion, updatedAt: new Date().toISOString() });
+
+    const completion = new Promise(resolve => m.waiters.push(resolve));
+    if (options.immediate) {
+      clearTimeout(m.timer);
+      m.timer = null;
+      flush(game);
+    } else if (!m.inflight) {
+      scheduleFlush(game);
+    }
+    return completion;
+  }
+
+  window.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      for (const [game, m] of games) {
+        if (m.dirty && !m.inflight) flush(game);
+      }
+    }
+  });
+
+  window.QiluCloudSave = { me, load, save, flush, readLocal, writeLocal };
 })();

@@ -410,21 +410,23 @@
     for (let i = 0; i < list.length; i++) {
       const tr = list[i];
       let line = tracerGroup.children[i];
-      const points = [
-        new THREE.Vector3(tr.x1, 17, tr.y1),
-        new THREE.Vector3(tr.x2, 13, tr.y2)
-      ];
       if (!line) {
-        const geo = new THREE.BufferGeometry().setFromPoints(points);
+        const positions = new Float32Array(6);
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
         const mat = new THREE.LineBasicMaterial({
           color: new THREE.Color(tr.color), transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false
         });
         line = new THREE.Line(geo, mat);
+        line.frustumCulled = false;
         tracerGroup.add(line);
-      } else {
-        line.geometry.setFromPoints(points);
-        line.material.color.set(tr.color);
       }
+      const position = line.geometry.attributes.position;
+      const arr = position.array;
+      arr[0] = tr.x1; arr[1] = 17; arr[2] = tr.y1;
+      arr[3] = tr.x2; arr[4] = 13; arr[5] = tr.y2;
+      position.needsUpdate = true;
+      line.material.color.set(tr.color);
       line.material.opacity = Math.max(0, Math.min(1, tr.life / .09));
     }
   }

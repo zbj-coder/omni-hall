@@ -228,7 +228,8 @@
   const W = 1000, H = 620;
   const keys = {}, mouse = { x: 500, y: 300, down: false };
   const ads = { active: false };
-  let game = null, raf = 0, lastT = 0, frameDt = .016;
+  let game = null, raf = 0, lastT = 0, frameDt = .016, frameAccumulator = 0;
+  const FIXED_STEP = 1 / 60, MAX_FRAME_DELTA = .1, MAX_STEPS_PER_FRAME = 5;
 
   const Sfx = {
     ctx: null,
@@ -398,7 +399,7 @@
     $('#objective').textContent = mode.survival ? '波次 1 · 活下去' : mode.range ? '60 秒靶场' : `目标 ${mode.target} 杀`;
     $('#adsLayer').classList.add('hidden');
     buildWeaponSlots();
-    cancelAnimationFrame(raf); lastT = performance.now();
+    cancelAnimationFrame(raf); lastT = performance.now(); frameAccumulator = 0;
     if (window.Squad3D) {
       window.Squad3D.start(canvas, {
         mapIndex: selectedMap,
@@ -712,10 +713,24 @@
 
   function loop(t) {
     if (!game || game.ended) return;
-    const dt = Math.min(.033, (t - lastT) / 1000); lastT = t; frameDt = dt;
-    if (!game.paused) update(dt);
-    draw(dt);
-    raf = requestAnimationFrame(loop);
+    const frame = Math.min(MAX_FRAME_DELTA, Math.max(0, (t - lastT) / 1000 || FIXED_STEP));
+    lastT = t; frameDt = frame;
+    if (!game.paused) {
+      frameAccumulator += frame;
+      let steps = 0;
+      while (frameAccumulator >= FIXED_STEP && steps < MAX_STEPS_PER_FRAME && !game.ended) {
+        update(FIXED_STEP);
+        frameAccumulator -= FIXED_STEP;
+        steps++;
+      }
+      if (steps >= MAX_STEPS_PER_FRAME || game.ended) frameAccumulator = 0;
+    } else {
+      frameAccumulator = 0;
+    }
+    if (!game.ended) {
+      draw(frame);
+      raf = requestAnimationFrame(loop);
+    }
   }
   function checkEnd() {
     if (game.ended) return;
@@ -809,7 +824,7 @@
   $('#quitBtn').onclick = quitToLobby;
   $('#resumeBtn').onclick = () => {
     if (game) {
-      game.paused = false; $('#pauseLayer').classList.add('hidden'); lastT = performance.now();
+      game.paused = false; $('#pauseLayer').classList.add('hidden'); lastT = performance.now(); frameAccumulator = 0;
       canvas.requestPointerLock?.().catch?.(() => {});
     }
   };
