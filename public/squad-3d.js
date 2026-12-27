@@ -15,6 +15,7 @@
   let adsValue = 0;
   let recoil = 0;
   let inspectValue = 0;
+  let shakeValue = 0;
   const views = new Map();
   const tmpV1 = new THREE.Vector3();
   const tmpV2 = new THREE.Vector3();
@@ -441,6 +442,12 @@
       player.y + forwardZ * 140
     );
     camera.lookAt(tmpV2);
+    if (shakeValue > .001) {
+      camera.position.x += (Math.random() - .5) * shakeValue * 2.2;
+      camera.position.y += (Math.random() - .5) * shakeValue * 1.5;
+      camera.position.z += (Math.random() - .5) * shakeValue * 2.2;
+      shakeValue = Math.max(0, shakeValue - dt * 1.8);
+    }
     const targetFov = baseFov - adsValue * 24;
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 11);
     camera.updateProjectionMatrix();
@@ -564,6 +571,7 @@
     adsValue = 0;
     recoil = 0;
     inspectValue = 0;
+    shakeValue = 0;
   }
 
   window.Squad3D = {
@@ -580,6 +588,9 @@
     },
     adsValue() {
       return adsValue;
+    },
+    addShake(amount = .2) {
+      shakeValue = Math.min(.7, shakeValue + amount);
     }
   };
 })();

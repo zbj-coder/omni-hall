@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>小队交锋 · SQUAD OPS</title>
-  <link rel="stylesheet" href="/squad-ops.css?v=2.4.3">
+  <link rel="stylesheet" href="/squad-ops.css?v=2.5.0">
 </head>
 <body>
   <main class="ops-app">
@@ -21,9 +21,9 @@
     <section class="lobby" id="lobby">
       <div class="hero-strip">
         <div>
-          <p class="kicker">AI SQUAD BATTLES · 3D v2.4</p>
-          <h2>第一人称 3D 枪战、检视动作、瞄具与 7 张战场</h2>
-          <p>当前为本地 AI 对战：支持 10 人个人战、5v5、单挑、3v3 与拼刀；右键开镜，F 检视枪械，真人实时联机需要额外的战斗同步服务器。</p>
+          <p class="kicker">AI SQUAD BATTLES · FPS v2.5</p>
+          <h2>第一人称 3D 枪战、霓虹生存、靶场与快捷切枪</h2>
+          <p>支持 10 人个人战、5v5、单挑、3v3、拼刀、波次生存和 60 秒靶场；数字键/滚轮切枪，右键开镜，F 检视，命中反馈与音效已接入。</p>
         </div>
         <div class="rank-card">
           <span id="rankTier">青铜</span>
@@ -50,7 +50,7 @@
           </label>
           <button class="settings-open" id="settingsBtn" type="button">⚙ 操作与准星设置</button>
           <button class="primary big" id="startBtn">开始战斗</button>
-          <div class="setup-note">WASD 移动 · 点击画面锁定鼠标瞄准/左键射击 · 按住右键开镜 · F 检视 · R 换弹 · Shift 冲刺 · Esc 释放鼠标并暂停</div>
+          <div class="setup-note">WASD 移动 · 点击画面锁定鼠标 · 左键射击/右键开镜 · 数字键/滚轮切枪 · F 检视 · R 换弹 · Shift 冲刺 · Esc 暂停</div>
         </aside>
       </div>
 
@@ -78,6 +78,7 @@
           <i class="ads-ring"></i><i class="ads-dot"></i>
         </div>
         <div class="fps-crosshair" id="fpsCrosshair"><i></i><i></i><i></i><i></i></div>
+        <div class="hitmarker" id="hitmarker"></div>
         <div class="respawn-layer hidden" id="respawnLayer">
           <b id="respawnCount">3</b><span>秒后重返战场</span>
         </div>
@@ -87,7 +88,7 @@
         <div class="health"><i id="hpBar"></i><span id="hpText">100</span></div>
         <div class="ammo">
           <img id="weaponArt" class="ammo-art" alt="">
-          <div><b id="ammoText">30/30</b><span id="weaponName">突击步枪</span></div>
+          <div><b id="ammoText">30/30</b><span id="weaponName">突击步枪</span><div class="weapon-slots" id="weaponSlots"></div></div>
         </div>
         <div class="killfeed" id="killFeed"></div>
       </div>
@@ -157,7 +158,7 @@
   <script src="/cloud-save.js" defer></script>
   <script src="/vendor/three.min.js" defer></script>
   <script src="/vendor/GLTFLoader.js" defer></script>
-  <script src="/squad-3d.js?v=2.4.3" defer></script>
-  <script src="/squad-ops.js?v=2.4.3" defer></script>
+  <script src="/squad-3d.js?v=2.5.0" defer></script>
+  <script src="/squad-ops.js?v=2.5.0" defer></script>
 </body>
 </html>

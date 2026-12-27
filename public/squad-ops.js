@@ -45,7 +45,9 @@
     { id: 'team5', name: '5v5 同台竞技', desc: '玩家 +4 AI 对阵 5 AI，目标 30 杀', total: 10, target: 30, team: true, size: 5 },
     { id: 'duel', name: '1v1 单挑', desc: '一局定胜负，先达 5 杀', total: 2, target: 5, team: true, size: 1 },
     { id: 'team3', name: '3v3 小队战', desc: '三人战术小队，目标 15 杀', total: 6, target: 15, team: true, size: 3 },
-    { id: 'knife', name: '拼刀模式', desc: '仅近战，6 人混战，目标 15 杀', total: 6, target: 15, team: false, knife: true }
+    { id: 'knife', name: '拼刀模式', desc: '仅近战，6 人混战，目标 15 杀', total: 6, target: 15, team: false, knife: true },
+    { id: 'survival', name: '霓虹生存', desc: '单人抵御不断增强的机器人波次，击杀有概率回复生命', total: 1, pve: true, survival: true },
+    { id: 'range', name: '60 秒靶场', desc: '固定靶位练枪，统计击杀、命中率和分数', total: 1, pve: true, range: true }
   ];
   const MAPS = [
     { name: '霓虹停车场', desc: '矩形掩体与中央通道', blocks: [[420,245,160,130],[210,120,120,42],[670,455,130,42],[180,455,110,70],[710,110,110,70]] },
@@ -70,6 +72,7 @@
   const defaultState = () => ({
     xp: 0, coins: 1200, rp: 1000, wins: 0, losses: 0, kills: 0,
     owned: ['pistol'], selected: 'pistol', skins: ['default'], skin: 'default',
+    survivalBestWave: 0, rangeBestScore: 0,
     settings: { ...DEFAULT_SETTINGS }, history: []
   });
   let save = defaultState();
@@ -176,7 +179,10 @@
       save.coins -= w.price; save.owned.push(w.id); save.selected = w.id; persist(); render(); toast(`已解锁并装备 ${w.name}`);
     }));
 
-    $('#modeGrid').innerHTML = MODES.map(m => `<button class="chip ${selectedMode === m.id ? 'on' : ''}" data-mode="${m.id}">${m.name}<small>${m.desc}</small></button>`).join('');
+    $('#modeGrid').innerHTML = MODES.map(m => {
+      const best = m.survival && save.survivalBestWave ? ` · 最佳第 ${save.survivalBestWave} 波` : m.range && save.rangeBestScore ? ` · 最高分 ${save.rangeBestScore}` : '';
+      return `<button class="chip ${selectedMode === m.id ? 'on' : ''}" data-mode="${m.id}">${m.name}<small>${m.desc}${best}</small></button>`;
+    }).join('');
     $$('[data-mode]').forEach(b => b.onclick = () => { selectedMode = b.dataset.mode; render(); });
     $('#mapGrid').innerHTML = MAPS.map((m, i) => `<button class="map-card ${selectedMap === i ? 'on' : ''}" data-map="${i}">${i + 1}. ${m.name}<small>${m.desc}</small></button>`).join('');
     $$('[data-map]').forEach(b => b.onclick = () => { selectedMap = Number(b.dataset.map); render(); });
@@ -224,11 +230,127 @@
   const ads = { active: false };
   let game = null, raf = 0, lastT = 0, frameDt = .016;
 
+  const Sfx = {
+    ctx: null,
+    ensure() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx?.state === 'suspended') this.ctx.resume().catch(() => {});
+      return this.ctx;
+    },
+    tone(freq = 440, dur = .08, type = 'square', vol = .035, slide = 0) {
+      const ctx = this.ensure(); if (!ctx) return;
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = type; osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), ctx.currentTime + dur);
+      gain.gain.setValueAtTime(vol, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + dur);
+      osc.connect(gain).connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + dur);
+    },
+    shot(w) { this.tone(w?.id === 'shotgun' || w?.id === 'cannon' ? 95 : 150, .07, 'sawtooth', .028, -70); },
+    hit(kill) { this.tone(kill ? 720 : 520, kill ? .11 : .045, 'triangle', .04, kill ? 260 : 90); },
+    hurt() { this.tone(110, .12, 'sawtooth', .035, -45); },
+    reload() { this.tone(260, .05, 'square', .018, 80); setTimeout(() => this.tone(360, .05, 'square', .016, 60), 130); },
+    wave() { this.tone(330, .12, 'triangle', .035, 180); setTimeout(() => this.tone(494, .16, 'triangle', .03, 120), 110); }
+  };
+
   function spawnPoints(team) {
     const left = [{ x: 54, y: 110 }, { x: 54, y: 230 }, { x: 54, y: 350 }, { x: 54, y: 470 }, { x: 90, y: 560 }];
     const right = [{ x: 946, y: 110 }, { x: 946, y: 230 }, { x: 946, y: 350 }, { x: 946, y: 470 }, { x: 910, y: 560 }];
     return team === 'red' ? right : left;
   }
+
+  function ownedWeapons() {
+    return save.owned.map(id => WEAPONS.find(w => w.id === id)).filter(Boolean);
+  }
+  function buildWeaponSlots() {
+    const box = $('#weaponSlots');
+    if (!box || !game) return;
+    if (game.mode.knife) { box.innerHTML = ''; return; }
+    const list = ownedWeapons();
+    box.innerHTML = list.map((w, i) => `<button type="button" class="slot ${w.id === game.entities[0]?.weapon.id ? 'on' : ''}" data-switch="${w.id}" title="${w.name}">${i + 1}</button>`).join('');
+    box.querySelectorAll('[data-switch]').forEach(btn => btn.addEventListener('click', () => switchWeapon(btn.dataset.switch)));
+  }
+  function updateWeaponSlots() {
+    if (!game) return;
+    const current = game.entities[0]?.weapon.id;
+    document.querySelectorAll('#weaponSlots [data-switch]').forEach(btn => btn.classList.toggle('on', btn.dataset.switch === current));
+  }
+  function switchWeapon(id) {
+    const p = game?.entities[0];
+    if (!p || game.paused || game.ended || game.mode.knife || p.respawn > 0) return;
+    const w = WEAPONS.find(x => x.id === id && save.owned.includes(x.id));
+    if (!w || p.weapon.id === id) return;
+    p.weapon = w; p.mag = w.mag; p.reload = 0; p.fireCd = .22;
+    Sfx.reload(); updateWeaponSlots(); updateHud();
+  }
+
+  function spawnRangeTargets() {
+    const spots = [
+      [150, 150], [300, 120], [500, 150], [700, 120], [850, 180],
+      [170, 470], [360, 500], [560, 470], [760, 500], [870, 430]
+    ];
+    spots.forEach(([x, y], i) => {
+      const target = makeEntity({ id: 900 + i, name: `靶标 ${i + 1}`, team: 'red', x, y, weapon: 'pistol' });
+      target.dummy = true; target.hp = 80; target.armor = 0; target.respawn = 0;
+      game.entities.push(target);
+    });
+  }
+  function startSurvivalWave() {
+    game.wave += 1;
+    game.toSpawn = Math.min(3 + game.wave * 2, 18);
+    game.spawnT = .35;
+    addFeed(`第 ${game.wave} 波来袭`, '#ffd166');
+    Sfx.wave();
+  }
+  function spawnWaveEnemy() {
+    const wave = game.wave;
+    const roll = Math.random();
+    const kind = wave >= 3 && roll < .16 ? 'heavy' : wave >= 2 && roll < .42 ? 'charger' : 'grunt';
+    const pts = spawnPoints('red');
+    const pt = pts[Math.floor(Math.random() * pts.length)];
+    const wid = kind === 'heavy'
+      ? (wave >= 5 ? 'lmg' : 'shotgun')
+      : kind === 'charger' ? 'smg'
+      : ['smg', 'rifle', 'carbine', 'shotgun'][Math.min(3, Math.floor(rand(0, 1 + difficulty)))];
+    const e = makeEntity({
+      id: 1000 + game.wave * 30 + game.toSpawn,
+      name: `${kind === 'heavy' ? '重装' : kind === 'charger' ? '冲锋' : '游荡'} ${game.wave}-${game.toSpawn}`,
+      team: 'red', x: pt.x + rand(-18, 18), y: pt.y + rand(-24, 24), weapon: wid, kind,
+      speedMul: kind === 'charger' ? 1.28 : kind === 'heavy' ? .72 : 1,
+      damageMul: 1 + difficulty * .06 + wave * .025
+    });
+    if (kind === 'heavy') { e.hp = 175 + wave * 12; e.armor = 110; }
+    else if (kind === 'charger') { e.hp = 72 + wave * 5; e.armor = 15; }
+    else { e.hp = 92 + wave * 7; e.armor = 35 + wave * 3; }
+    e.mag = e.weapon.mag;
+    game.entities.push(e);
+  }
+  function updatePve(dt) {
+    if (game.mode.survival) {
+      if (game.endTimer > 0) {
+        game.endTimer -= dt;
+        if (game.endTimer <= 0) finish(false, { survivalEnd: true });
+        return;
+      }
+      if (game.toSpawn > 0) {
+        game.spawnT -= dt;
+        if (game.spawnT <= 0) {
+          spawnWaveEnemy(); game.toSpawn--;
+          game.spawnT = clamp(1.05 - game.wave * .045, .38, 1.05);
+        }
+      } else {
+        const alive = game.entities.some(e => !e.isPlayer && !e.remove && e.hp > 0 && e.team === 'red' && e.respawn <= 0);
+        if (!alive) {
+          game.waveBreak -= dt;
+          if (game.waveBreak <= 0) { game.waveBreak = 3.2; startSurvivalWave(); }
+        }
+      }
+    }
+  }
+
   function makeEntity(opts) {
     const weapon = WEAPONS.find(w => w.id === opts.weapon) || WEAPONS[2];
     return {
@@ -236,7 +358,8 @@
       x: opts.x, y: opts.y, r: 15, hp: 100, armor: 50, angle: 0, weapon,
       mag: weapon.mag, reload: 0, fireCd: 0, kills: 0, deaths: 0, respawn: 0,
       ai: opts.ai || null, strafe: Math.random() < .5 ? 1 : -1, think: rand(.1, .6),
-      hitFlash: 0, muzzle: 0
+      hitFlash: 0, muzzle: 0, kind: opts.kind || 'grunt', dummy: !!opts.dummy,
+      speedMul: opts.speedMul || 1, damageMul: opts.damageMul || 1
     };
   }
   function startMatch() {
@@ -248,26 +371,33 @@
     const p = makeEntity({ id: id++, name: '你', team: mode.team ? 'blue' : 'ffa', x: 54, y: 310, isPlayer: true, weapon: playerWeapon.id });
     entities.push(p);
 
-    const botWeapons = mode.knife ? ['pistol'] : ['smg', 'rifle', 'shotgun', 'dmr', 'lmg'];
-    for (let i = 1; i < mode.total; i++) {
-      let team = 'ffa';
-      if (mode.team) {
-        const blueCount = entities.filter(e => e.team === 'blue').length;
-        team = blueCount < mode.size ? 'blue' : 'red';
+    if (!mode.pve) {
+      const botWeapons = mode.knife ? ['pistol'] : ['smg', 'rifle', 'shotgun', 'dmr', 'lmg'];
+      for (let i = 1; i < mode.total; i++) {
+        let team = 'ffa';
+        if (mode.team) {
+          const blueCount = entities.filter(e => e.team === 'blue').length;
+          team = blueCount < mode.size ? 'blue' : 'red';
+        }
+        const pts = spawnPoints(team);
+        const pt = pts[i % pts.length];
+        const wid = mode.knife ? 'pistol' : botWeapons[Math.min(botWeapons.length - 1, Math.floor(rand(0, 2 + difficulty)))];
+        entities.push(makeEntity({ id: id++, name: BOT_NAMES[(i + selectedMap) % BOT_NAMES.length], team, x: pt.x + rand(-12, 12), y: pt.y + rand(-18, 18), weapon: wid, ai: { reaction: rand(.18, .5) } }));
       }
-      const pts = spawnPoints(team);
-      const pt = pts[i % pts.length];
-      const wid = mode.knife ? 'pistol' : botWeapons[Math.min(botWeapons.length - 1, Math.floor(rand(0, 2 + difficulty)))];
-      entities.push(makeEntity({ id: id++, name: BOT_NAMES[(i + selectedMap) % BOT_NAMES.length], team, x: pt.x + rand(-12, 12), y: pt.y + rand(-18, 18), weapon: wid, ai: { reaction: rand(.18, .5) } }));
     }
     game = {
       mode, map, entities, tracers: [], feed: [], blueKills: 0, redKills: 0, playerKills: 0,
-      time: 300, ended: false, paused: false, last: performance.now()
+      time: mode.range ? 60 : (mode.survival ? Infinity : 300),
+      ended: false, paused: false, last: performance.now(),
+      shots: 0, hits: 0, score: 0, wave: 0, toSpawn: 0, spawnT: 0, waveBreak: 1.4, endTimer: 0
     };
+    if (mode.range) spawnRangeTargets(id);
+    if (mode.survival) { game.waveBreak = 1.2; addFeed('生存训练：清空一波后会自动增援', '#8df3ff'); }
     $('#lobby').classList.add('hidden'); $('#battle').classList.remove('hidden');
     $('#resultLayer').classList.add('hidden'); $('#pauseLayer').classList.add('hidden');
-    $('#objective').textContent = `目标 ${mode.target} 杀`;
+    $('#objective').textContent = mode.survival ? '波次 1 · 活下去' : mode.range ? '60 秒靶场' : `目标 ${mode.target} 杀`;
     $('#adsLayer').classList.add('hidden');
+    buildWeaponSlots();
     cancelAnimationFrame(raf); lastT = performance.now();
     if (window.Squad3D) {
       window.Squad3D.start(canvas, {
@@ -336,25 +466,62 @@
     game.feed.unshift({ text, color, life: 4 });
     game.feed = game.feed.slice(0, 5);
   }
+  let hitMarkerTimer = 0;
+  function showHitmarker(kill = false) {
+    const el = $('#hitmarker');
+    if (!el) return;
+    el.classList.remove('show', 'kill');
+    void el.offsetWidth;
+    el.classList.add('show');
+    if (kill) el.classList.add('kill');
+    clearTimeout(hitMarkerTimer);
+    hitMarkerTimer = setTimeout(() => el.classList.remove('show', 'kill'), kill ? 150 : 90);
+  }
   function damage(target, amount, attacker) {
-    if (target.respawn > 0 || target.hp <= 0) return;
+    if (target.respawn > 0 || target.hp <= 0) return false;
     if (target.armor > 0) {
       const absorbed = Math.min(target.armor, amount * .55);
       target.armor -= absorbed; amount -= absorbed;
     }
     target.hp -= amount; target.hitFlash = .12;
-    if (target.hp <= 0) kill(target, attacker);
+    if (attacker?.isPlayer && target !== game.entities[0]) {
+      game.hits = (game.hits || 0) + 1;
+      const killed = target.hp <= 0;
+      showHitmarker(killed);
+      Sfx.hit(killed);
+    }
+    if (target.isPlayer) {
+      Sfx.hurt();
+      window.Squad3D?.addShake?.(.22 + Math.min(.25, amount / 220));
+    }
+    if (target.hp <= 0) { kill(target, attacker); return true; }
+    return false;
   }
   function kill(target, killer) {
-    target.hp = 0; target.deaths++; target.respawn = 2.6; target.mag = target.weapon.mag; target.reload = 0;
+    target.hp = 0; target.deaths++; target.respawn = target.dummy ? 1.05 : 2.6; target.mag = target.weapon.mag; target.reload = 0;
+    if (game.mode.survival && !target.isPlayer && !target.dummy) target.remove = true;
     if (killer && killer !== target) {
       killer.kills++;
-      if (killer.isPlayer) game.playerKills++;
-      if (game.mode.team) {
+      if (killer.isPlayer) {
+        game.playerKills++;
+        const score = target.dummy ? 100 : target.kind === 'heavy' ? 250 : target.kind === 'charger' ? 170 : 120;
+        game.score = (game.score || 0) + score;
+        if (game.mode.survival && Math.random() < .18) {
+          const p = game.entities[0];
+          p.hp = Math.min(100, p.hp + 14);
+          addFeed('战场回复 +14 生命', '#6dffb0');
+        }
+      }
+      if (game.mode.team && !game.mode.pve) {
         if (killer.team === 'blue') game.blueKills++; else game.redKills++;
       }
       addFeed(`${killer.name} 淘汰 ${target.name}`, killer.team === 'blue' ? '#6dffb0' : '#ff8a9a');
     } else addFeed(`${target.name} 被淘汰`, '#9aa7c7');
+    if (target.isPlayer && game.mode.survival && game.endTimer <= 0) {
+      target.respawn = 999;
+      game.endTimer = 1.45;
+      addFeed('你已倒下，行动结束', '#ff8a9a');
+    }
     checkEnd();
   }
   function fire(e, angle) {
@@ -375,6 +542,7 @@
     }
     if (e.mag <= 0) return;
     e.mag--; e.fireCd = w.rate; e.muzzle = .055;
+    if (e.isPlayer) { game.shots = (game.shots || 0) + 1; Sfx.shot(w); }
     const pellets = w.pellets || 1;
     const adsMul = e.isPlayer && window.Squad3D ? window.Squad3D.adsFactor() : 1;
     for (let i = 0; i < pellets; i++) {
@@ -389,7 +557,7 @@
       }
       const ex = e.x + dx * hitT, ey = e.y + dy * hitT;
       game.tracers.push({ x1: e.x + dx * 18, y1: e.y + dy * 18, x2: ex, y2: ey, life: .09, color: e.isPlayer ? '#8df3ff' : (e.team === 'blue' ? '#7cffc0' : '#ff7d94') });
-      if (hit) damage(hit, w.dmg * rand(.9, 1.12), e);
+      if (hit) damage(hit, w.dmg * rand(.9, 1.12) * (e.damageMul || 1), e);
     }
   }
   function sameEnemy(a, b) {
@@ -399,11 +567,12 @@
   function reload(e) {
     if (e.reload > 0 || e.mag >= e.weapon.mag || game.mode.knife) return;
     e.reload = e.weapon.reload;
+    if (e.isPlayer) Sfx.reload();
   }
 
   function updatePlayer(dt) {
     const p = game.entities[0];
-    if (p.respawn > 0) return;
+    if (p.respawn > 0 || (game.mode.survival && game.endTimer > 0)) return;
     let mx = 0, my = 0;
     if (keys.KeyW) my--; if (keys.KeyS) my++; if (keys.KeyA) mx--; if (keys.KeyD) mx++;
     const len = Math.hypot(mx, my) || 1;
@@ -436,7 +605,7 @@
     if (!los || d > preferred + 50) { moveX = Math.cos(ang); moveY = Math.sin(ang); }
     else if (d < preferred - 90) { moveX = -Math.cos(ang); moveY = -Math.sin(ang); }
     else { moveX = Math.cos(ang + Math.PI / 2) * e.strafe; moveY = Math.sin(ang + Math.PI / 2) * e.strafe; }
-    const speed = (knife ? 190 : 145) + diff * 9;
+    const speed = ((knife ? 190 : 145) + diff * 9) * (e.speedMul || 1);
     e.x += moveX * speed * dt; e.y += moveY * speed * dt; collideWalls(e);
     if (los && d < e.weapon.range && e.fireCd <= 0 && e.reload <= 0) {
       const error = game.mode.knife ? 0 : (.13 - diff * .018 + (d / e.weapon.range) * .035);
@@ -446,8 +615,10 @@
   }
 
   function update(dt) {
-    game.time -= dt;
-    if (game.time <= 0) { game.time = 0; endByTime(); return; }
+    if (Number.isFinite(game.time)) {
+      game.time -= dt;
+      if (game.time <= 0) { game.time = 0; endByTime(); return; }
+    }
     updatePlayer(dt);
     for (const e of game.entities) {
       e.fireCd = Math.max(0, e.fireCd - dt);
@@ -456,15 +627,18 @@
         e.reload -= dt;
         if (e.reload <= 0) { e.reload = 0; e.mag = e.weapon.mag; }
       }
+      if (e.remove) continue;
       if (e.respawn > 0) {
         e.respawn -= dt;
-        if (e.respawn <= 0) {
+        if (e.respawn <= 0 && !e.remove) {
           const pts = spawnPoints(e.team === 'red' ? 'red' : 'blue');
           const pt = pts[e.id % pts.length];
           e.x = pt.x; e.y = pt.y; e.hp = 100; e.armor = 50; e.mag = e.weapon.mag;
         }
-      } else if (!e.isPlayer) updateBot(e, dt);
+      } else if (!e.isPlayer && !e.dummy) updateBot(e, dt);
     }
+    game.entities = game.entities.filter(e => !e.remove);
+    updatePve(dt);
     for (const tr of game.tracers) tr.life -= dt;
     game.tracers = game.tracers.filter(t => t.life > 0);
     for (const f of game.feed) f.life -= dt;
@@ -491,16 +665,31 @@
     }
     const respawnLayer = $('#respawnLayer');
     if (respawnLayer) {
-      respawnLayer.classList.toggle('hidden', p.respawn <= 0);
+      const ending = game.mode.survival && game.endTimer > 0;
+      respawnLayer.classList.toggle('hidden', p.respawn <= 0 || ending);
       const count = $('#respawnCount');
       if (count) count.textContent = Math.ceil(p.respawn);
     }
-    $('#fpsCrosshair')?.classList.toggle('hidden', p.respawn > 0);
-    $('#teamBlue').textContent = game.mode.team ? `蓝队 ${game.blueKills}` : `我的击杀 ${game.playerKills}`;
-    $('#teamRed').textContent = game.mode.team ? `红队 ${game.redKills}` : `目标 ${game.mode.target}`;
-    $('#playerKda').textContent = `${p.kills} 杀 / ${p.deaths} 亡`;
-    const m = Math.floor(game.time / 60), s = Math.floor(game.time % 60);
-    $('#timer').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    $('#fpsCrosshair')?.classList.toggle('hidden', p.respawn > 0 || (game.mode.survival && game.endTimer > 0));
+    if (game.mode.survival) {
+      const remaining = game.entities.filter(e => !e.isPlayer && e.team === 'red' && (e.respawn <= 0 || game.toSpawn > 0)).length + game.toSpawn;
+      $('#teamBlue').textContent = `波次 ${game.wave || 1}`;
+      $('#teamRed').textContent = game.toSpawn > 0 ? `增援 ${game.toSpawn}` : `残敌 ${remaining}`;
+      $('#objective').textContent = game.endTimer > 0 ? '行动结束…' : `霓虹生存 · 第 ${game.wave || 1} 波`;
+    } else if (game.mode.range) {
+      const acc = game.shots ? Math.round(game.hits / game.shots * 100) : 0;
+      $('#teamBlue').textContent = `分数 ${game.score}`;
+      $('#teamRed').textContent = `命中 ${acc}%`;
+      $('#objective').textContent = `靶场训练 · ${game.playerKills} 个靶标`;
+    } else {
+      $('#teamBlue').textContent = game.mode.team ? `蓝队 ${game.blueKills}` : `我的击杀 ${game.playerKills}`;
+      $('#teamRed').textContent = game.mode.team ? `红队 ${game.redKills}` : `目标 ${game.mode.target}`;
+    }
+    $('#playerKda').textContent = game.mode.range ? `${game.playerKills} 靶 / ${game.shots} 发` : `${p.kills} 杀 / ${p.deaths} 亡`;
+    $('#timer').textContent = Number.isFinite(game.time)
+      ? `${String(Math.floor(game.time / 60)).padStart(2, '0')}:${String(Math.floor(game.time % 60)).padStart(2, '0')}`
+      : '∞';
+    updateWeaponSlots();
     $('#killFeed').innerHTML = game.feed.map(f => `<div style="color:${f.color}">${f.text}</div>`).join('');
   }
 
@@ -531,38 +720,76 @@
   function checkEnd() {
     if (game.ended) return;
     const m = game.mode;
+    if (m.pve) return;
     if (m.team) {
       if (game.blueKills >= m.target || game.redKills >= m.target) finish(game.blueKills > game.redKills);
     } else if (game.playerKills >= m.target) finish(true);
   }
   function endByTime() {
+    if (game.mode.range) {
+      const acc = game.shots ? game.hits / game.shots : 0;
+      finish(game.playerKills >= 20 || acc >= .35, { rangeEnd: true });
+      return;
+    }
     if (game.mode.team) finish(game.blueKills > game.redKills);
     else {
       const best = Math.max(...game.entities.map(e => e.kills));
       finish(game.playerKills >= best);
     }
   }
-  function finish(win) {
+  function finish(win, meta = {}) {
     if (game.ended) return;
     game.ended = true; cancelAnimationFrame(raf); mouse.down = false; ads.active = false;
     document.exitPointerLock?.();
     $('#adsLayer')?.classList.add('hidden');
     const p = game.entities[0];
     const kills = p.kills;
-    const xp = Math.round(70 + kills * 22 + (win ? 130 : 35) + difficulty * 18);
-    const coins = Math.round(55 + kills * 13 + (win ? 115 : 30) + difficulty * 10);
-    const rpDelta = win ? Math.round(18 + difficulty * 3 + kills * .8) : -Math.round(7 + difficulty * 2);
+    const accuracy = game.shots ? Math.round(game.hits / game.shots * 100) : 0;
+    let xp, coins, rpDelta, stats;
+    if (game.mode.survival) {
+      const wave = game.wave || 1;
+      xp = Math.round(80 + kills * 20 + wave * 55 + difficulty * 12);
+      coins = Math.round(60 + kills * 12 + wave * 30 + difficulty * 8);
+      rpDelta = Math.max(0, Math.round(kills * .8 + wave * 7 + difficulty * 2));
+      stats = [
+        [kills, '击杀'], [wave, '到达波次'], [game.score, '分数'], [p.deaths, '阵亡']
+      ];
+    } else if (game.mode.range) {
+      xp = Math.round(45 + game.score * .22 + accuracy * 1.2);
+      coins = Math.round(35 + game.score * .11 + accuracy * .5);
+      rpDelta = Math.max(0, Math.round(game.playerKills * .5 + accuracy * .12));
+      stats = [
+        [game.playerKills, '靶标'], [`${accuracy}%`, '命中率'], [game.score, '分数'], [game.shots, '射击']
+      ];
+    } else {
+      xp = Math.round(70 + kills * 22 + (win ? 130 : 35) + difficulty * 18);
+      coins = Math.round(55 + kills * 13 + (win ? 115 : 30) + difficulty * 10);
+      rpDelta = win ? Math.round(18 + difficulty * 3 + kills * .8) : -Math.round(7 + difficulty * 2);
+      stats = [
+        [kills, '击杀'], [p.deaths, '阵亡'],
+        [game.mode.team ? `${game.blueKills}:${game.redKills}` : game.playerKills, '比分'],
+        [`${difficulty}阶`, '难度']
+      ];
+    }
+    let recordLine = '';
+    if (game.mode.survival) {
+      const wave = game.wave || 1;
+      if (wave > (save.survivalBestWave || 0)) {
+        save.survivalBestWave = wave;
+        recordLine = `<br><b style="color:var(--gold)">新纪录：最高到达第 ${wave} 波</b>`;
+      }
+    } else if (game.mode.range && game.score > (save.rangeBestScore || 0)) {
+      save.rangeBestScore = game.score;
+      recordLine = `<br><b style="color:var(--gold)">新纪录：靶场最高分 ${game.score}</b>`;
+    }
     save.xp += xp; save.coins += coins; save.kills += kills; save.rp = Math.max(0, save.rp + rpDelta);
     if (win) save.wins++; else save.losses++;
     save.history.unshift({ mode: game.mode.name, win, kills, rp: rpDelta, at: Date.now() });
     save.history = save.history.slice(0, 20); persist();
-    $('#resultKicker').textContent = win ? 'VICTORY' : 'DEFEAT';
-    $('#resultTitle').textContent = win ? '胜利' : '战败';
-    $('#resultStats').innerHTML = `
-      <div><b>${kills}</b><span>击杀</span></div><div><b>${p.deaths}</b><span>阵亡</span></div>
-      <div><b>${game.mode.team ? `${game.blueKills}:${game.redKills}` : game.playerKills}</b><span>比分</span></div>
-      <div><b>${difficulty}阶</b><span>难度</span></div>`;
-    $('#rewardLine').innerHTML = `经验 +${xp} · 金币 +${coins} · 排位 ${rpDelta >= 0 ? '+' : ''}${rpDelta} RP<br>当前段位：${rankTier(save.rp)}（${save.rp} RP）`;
+    $('#resultKicker').textContent = game.mode.survival ? 'SURVIVAL REPORT' : game.mode.range ? 'RANGE REPORT' : (win ? 'VICTORY' : 'DEFEAT');
+    $('#resultTitle').textContent = game.mode.survival ? `坚持到第 ${game.wave || 1} 波` : game.mode.range ? '训练结束' : (win ? '胜利' : '战败');
+    $('#resultStats').innerHTML = stats.map(([value, label]) => `<div><b>${value}</b><span>${label}</span></div>`).join('');
+    $('#rewardLine').innerHTML = `经验 +${xp} · 金币 +${coins} · 排位 ${rpDelta >= 0 ? '+' : ''}${rpDelta} RP<br>当前段位：${rankTier(save.rp)}（${save.rp} RP）${recordLine}`;
     $('#resultLayer').classList.remove('hidden');
     render();
   }
@@ -571,11 +798,13 @@
     document.exitPointerLock?.();
     window.Squad3D?.stop();
     $('#adsLayer')?.classList.add('hidden');
+    $('#hitmarker')?.classList.remove('show', 'kill');
+    if ($('#weaponSlots')) $('#weaponSlots').innerHTML = '';
     $('#battle').classList.add('hidden'); $('#lobby').classList.remove('hidden'); render();
   }
 
-  $('#startBtn').onclick = startMatch;
-  $('#againBtn').onclick = startMatch;
+  $('#startBtn').onclick = () => { Sfx.ensure(); startMatch(); };
+  $('#againBtn').onclick = () => { Sfx.ensure(); startMatch(); };
   $('#backLobbyBtn').onclick = quitToLobby;
   $('#quitBtn').onclick = quitToLobby;
   $('#resumeBtn').onclick = () => {
@@ -587,11 +816,20 @@
   $('#difficulty').oninput = (e) => { difficulty = Number(e.target.value); $('#diffLabel').textContent = `AI 难度 · ${difficulty} 阶`; };
   window.addEventListener('keydown', (e) => {
     keys[e.code] = true;
-    if (e.code === 'Escape' && game && !game.ended) {
-      game.paused = !game.paused;
-      $('#pauseLayer').classList.toggle('hidden', !game.paused);
-      if (game.paused) document.exitPointerLock?.();
-      lastT = performance.now();
+    if (e.code === 'Escape') {
+      const settingsOpen = !$('#settingsLayer').classList.contains('hidden');
+      if (settingsOpen) { $('#settingsLayer').classList.add('hidden'); return; }
+      if (game && !game.ended) {
+        game.paused = !game.paused;
+        $('#pauseLayer').classList.toggle('hidden', !game.paused);
+        if (game.paused) document.exitPointerLock?.();
+        lastT = performance.now();
+      }
+    }
+    if (game && !game.paused && !game.ended && /^Digit[1-9]$|^Digit0$/.test(e.code) && !e.repeat) {
+      const index = Number(e.code.replace('Digit', '')) % 10;
+      const weapon = ownedWeapons()[index];
+      if (weapon) switchWeapon(weapon.id);
     }
   });
   window.addEventListener('keyup', (e) => keys[e.code] = false);
@@ -601,7 +839,7 @@
       if (p.respawn <= 0) {
         const adsMix = window.Squad3D?.adsValue ? window.Squad3D.adsValue() : 0;
         const sens = save.settings.sensitivity * (1 - adsMix * (1 - save.settings.adsSensitivity));
-        p.angle += e.movementX * .00215 * sens;
+        p.angle += e.movementX * .00112 * sens;
         mouse.x = p.x + Math.cos(p.angle) * 120;
         mouse.y = p.y + Math.sin(p.angle) * 120;
       }
@@ -615,6 +853,7 @@
     mouse.x = (e.clientX - r.left) * W / r.width; mouse.y = (e.clientY - r.top) * H / r.height;
   });
   canvas.addEventListener('mousedown', (e) => {
+    Sfx.ensure();
     if (e.button === 0) {
       mouse.down = true;
       if (game && !game.paused && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
@@ -628,6 +867,15 @@
     if (e.button === 2) ads.active = false;
   });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('wheel', (e) => {
+    if (!game || game.paused || game.ended || game.mode.knife) return;
+    const list = ownedWeapons();
+    if (list.length < 2) return;
+    e.preventDefault();
+    const currentIndex = Math.max(0, list.findIndex(w => w.id === game.entities[0]?.weapon.id));
+    const next = list[(currentIndex + (e.deltaY > 0 ? 1 : -1) + list.length) % list.length];
+    switchWeapon(next.id);
+  }, { passive: false });
   window.addEventListener('blur', () => { mouse.down = false; ads.active = false; });
 
   async function boot() {
