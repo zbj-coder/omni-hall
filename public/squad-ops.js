@@ -72,7 +72,7 @@
   const defaultState = () => ({
     xp: 0, coins: 1200, rp: 1000, wins: 0, losses: 0, kills: 0,
     owned: ['pistol'], selected: 'pistol', skins: ['default'], skin: 'default',
-    survivalBestWave: 0, rangeBestScore: 0,
+    survivalBestWave: 0, rangeBestScore: 0, rangeBestAccuracy: 0,
     settings: { ...DEFAULT_SETTINGS }, history: []
   });
   let save = defaultState();
@@ -180,7 +180,14 @@
     }));
 
     $('#modeGrid').innerHTML = MODES.map(m => {
-      const best = m.survival && save.survivalBestWave ? ` · 最佳第 ${save.survivalBestWave} 波` : m.range && save.rangeBestScore ? ` · 最高分 ${save.rangeBestScore}` : '';
+      let best = '';
+      if (m.survival && save.survivalBestWave) best = ` · 最佳第 ${save.survivalBestWave} 波`;
+      if (m.range) {
+        const parts = [];
+        if (save.rangeBestScore) parts.push(`最高分 ${save.rangeBestScore}`);
+        if (save.rangeBestAccuracy) parts.push(`最佳命中率 ${save.rangeBestAccuracy}%`);
+        if (parts.length) best = ` · ${parts.join(' · ')}`;
+      }
       return `<button class="chip ${selectedMode === m.id ? 'on' : ''}" data-mode="${m.id}">${m.name}<small>${m.desc}${best}</small></button>`;
     }).join('');
     $$('[data-mode]').forEach(b => b.onclick = () => { selectedMode = b.dataset.mode; render(); });
@@ -228,6 +235,8 @@
   const W = 1000, H = 620;
   const keys = {}, mouse = { x: 500, y: 300, down: false };
   const ads = { active: false };
+  const gamepadPrev = { fire: false, reload: false, switchWeapon: false, ads: false };
+  let lockErrorAt = 0;
   let game = null, raf = 0, lastT = 0, frameDt = .016, frameAccumulator = 0;
   const FIXED_STEP = 1 / 60, MAX_FRAME_DELTA = .1, MAX_STEPS_PER_FRAME = 5;
 
@@ -390,7 +399,7 @@
       mode, map, entities, tracers: [], feed: [], blueKills: 0, redKills: 0, playerKills: 0,
       time: mode.range ? 60 : (mode.survival ? Infinity : 300),
       ended: false, paused: false, last: performance.now(),
-      shots: 0, hits: 0, score: 0, wave: 0, toSpawn: 0, spawnT: 0, waveBreak: 1.4, endTimer: 0
+      shots: 0, hits: 0, hitShots: 0, score: 0, wave: 0, toSpawn: 0, spawnT: 0, waveBreak: 1.4, endTimer: 0
     };
     if (mode.range) spawnRangeTargets(id);
     if (mode.survival) { game.waveBreak = 1.2; addFeed('生存训练：清空一波后会自动增援', '#8df3ff'); }
@@ -546,6 +555,7 @@
     if (e.isPlayer) { game.shots = (game.shots || 0) + 1; Sfx.shot(w); }
     const pellets = w.pellets || 1;
     const adsMul = e.isPlayer && window.Squad3D ? window.Squad3D.adsFactor() : 1;
+    let landed = false;
     for (let i = 0; i < pellets; i++) {
       const a = angle + rand(-w.spread * adsMul, w.spread * adsMul);
       const dx = Math.cos(a), dy = Math.sin(a);
@@ -558,8 +568,12 @@
       }
       const ex = e.x + dx * hitT, ey = e.y + dy * hitT;
       game.tracers.push({ x1: e.x + dx * 18, y1: e.y + dy * 18, x2: ex, y2: ey, life: .09, color: e.isPlayer ? '#8df3ff' : (e.team === 'blue' ? '#7cffc0' : '#ff7d94') });
-      if (hit) damage(hit, w.dmg * rand(.9, 1.12) * (e.damageMul || 1), e);
+      if (hit) {
+        landed = true;
+        damage(hit, w.dmg * rand(.9, 1.12) * (e.damageMul || 1), e);
+      }
     }
+    if (e.isPlayer && landed) game.hitShots = (game.hitShots || 0) + 1;
   }
   function sameEnemy(a, b) {
     if (a.team === 'ffa' || b.team === 'ffa') return a.id !== b.id;
@@ -571,18 +585,74 @@
     if (e.isPlayer) Sfx.reload();
   }
 
+  function pollGamepad() {
+    const empty = { mx: 0, my: 0, aimX: 0, aimY: 0, fire: false, reload: false, switchPressed: false };
+    if (!navigator.getGamepads) return empty;
+    const gp = Array.from(navigator.getGamepads()).find(Boolean);
+    if (!gp) {
+      gamepadPrev.fire = gamepadPrev.reload = gamepadPrev.switchWeapon = false;
+      return empty;
+    }
+    const deadzone = (v) => {
+      const n = Number(v) || 0;
+      return Math.abs(n) < .18 ? 0 : Math.sign(n) * ((Math.abs(n) - .18) / .82) ** 1.35;
+    };
+    const fire = (gp.buttons?.[7]?.value || 0) > .35;
+    const reload = !!gp.buttons?.[0]?.pressed;
+    const switchHeld = !!gp.buttons?.[2]?.pressed;
+    const result = {
+      mx: deadzone(gp.axes?.[0]),
+      my: deadzone(gp.axes?.[1]),
+      aimX: deadzone(gp.axes?.[2]),
+      aimY: deadzone(gp.axes?.[3]),
+      fire,
+      reload,
+      switchPressed: switchHeld && !gamepadPrev.switchWeapon
+    };
+    gamepadPrev.fire = fire;
+    gamepadPrev.reload = reload;
+    gamepadPrev.switchWeapon = switchHeld;
+    return result;
+  }
+
+  function cycleWeapon(dir = 1) {
+    if (!game || game.paused || game.ended || game.mode.knife) return;
+    const list = ownedWeapons();
+    if (list.length < 2) return;
+    const currentIndex = Math.max(0, list.findIndex(w => w.id === game.entities[0]?.weapon.id));
+    const next = list[(currentIndex + dir + list.length) % list.length];
+    switchWeapon(next.id);
+  }
+
+  function notifyPointerLockError() {
+    if (!game || game.paused || game.ended || Date.now() - lockErrorAt < 2500) return;
+    lockErrorAt = Date.now();
+    addFeed('浏览器未锁定鼠标：再点一次画面，或按 Esc 后点“继续”', '#ffd37a');
+  }
+
   function updatePlayer(dt) {
     const p = game.entities[0];
     if (p.respawn > 0 || (game.mode.survival && game.endTimer > 0)) return;
-    let mx = 0, my = 0;
+    const pad = pollGamepad();
+    let mx = pad.mx, my = pad.my;
     if (keys.KeyW) my--; if (keys.KeyS) my++; if (keys.KeyA) mx--; if (keys.KeyD) mx++;
-    const len = Math.hypot(mx, my) || 1;
+    const len = Math.hypot(mx, my);
+    if (len > 1) { mx /= len; my /= len; }
     const speed = keys.ShiftLeft || keys.ShiftRight ? 245 : 185;
-    p.x += mx / len * speed * dt; p.y += my / len * speed * dt;
+    p.x += mx * speed * dt; p.y += my * speed * dt;
     collideWalls(p);
-    p.angle = Math.atan2(mouse.y - p.y, mouse.x - p.x);
-    if (mouse.down) fire(p, p.angle);
-    if (keys.KeyR) reload(p);
+
+    const aimMag = Math.hypot(pad.aimX, pad.aimY);
+    if (aimMag > .08) {
+      p.angle = Math.atan2(pad.aimY, pad.aimX);
+      mouse.x = p.x + Math.cos(p.angle) * 120;
+      mouse.y = p.y + Math.sin(p.angle) * 120;
+    } else {
+      p.angle = Math.atan2(mouse.y - p.y, mouse.x - p.x);
+    }
+    if (mouse.down || pad.fire) fire(p, p.angle);
+    if (keys.KeyR || pad.reload) reload(p);
+    if (pad.switchPressed) cycleWeapon(1);
   }
 
   function updateBot(e, dt) {
@@ -678,7 +748,7 @@
       $('#teamRed').textContent = game.toSpawn > 0 ? `增援 ${game.toSpawn}` : `残敌 ${remaining}`;
       $('#objective').textContent = game.endTimer > 0 ? '行动结束…' : `霓虹生存 · 第 ${game.wave || 1} 波`;
     } else if (game.mode.range) {
-      const acc = game.shots ? Math.round(game.hits / game.shots * 100) : 0;
+      const acc = game.shots ? Math.round(Math.min(1, (game.hitShots || 0) / game.shots) * 100) : 0;
       $('#teamBlue').textContent = `分数 ${game.score}`;
       $('#teamRed').textContent = `命中 ${acc}%`;
       $('#objective').textContent = `靶场训练 · ${game.playerKills} 个靶标`;
@@ -742,7 +812,7 @@
   }
   function endByTime() {
     if (game.mode.range) {
-      const acc = game.shots ? game.hits / game.shots : 0;
+      const acc = game.shots ? Math.min(1, (game.hitShots || 0) / game.shots) : 0;
       finish(game.playerKills >= 20 || acc >= .35, { rangeEnd: true });
       return;
     }
@@ -759,7 +829,7 @@
     $('#adsLayer')?.classList.add('hidden');
     const p = game.entities[0];
     const kills = p.kills;
-    const accuracy = game.shots ? Math.round(game.hits / game.shots * 100) : 0;
+    const accuracy = game.shots ? Math.round(Math.min(1, (game.hitShots || 0) / game.shots) * 100) : 0;
     let xp, coins, rpDelta, stats;
     if (game.mode.survival) {
       const wave = game.wave || 1;
@@ -786,17 +856,26 @@
         [`${difficulty}阶`, '难度']
       ];
     }
-    let recordLine = '';
+    const records = [];
     if (game.mode.survival) {
       const wave = game.wave || 1;
       if (wave > (save.survivalBestWave || 0)) {
         save.survivalBestWave = wave;
-        recordLine = `<br><b style="color:var(--gold)">新纪录：最高到达第 ${wave} 波</b>`;
+        records.push(`最高到达第 ${wave} 波`);
       }
-    } else if (game.mode.range && game.score > (save.rangeBestScore || 0)) {
-      save.rangeBestScore = game.score;
-      recordLine = `<br><b style="color:var(--gold)">新纪录：靶场最高分 ${game.score}</b>`;
+    } else if (game.mode.range) {
+      if (game.score > (save.rangeBestScore || 0)) {
+        save.rangeBestScore = game.score;
+        records.push(`靶场最高分 ${game.score}`);
+      }
+      if (game.shots >= 20 && accuracy > (save.rangeBestAccuracy || 0)) {
+        save.rangeBestAccuracy = accuracy;
+        records.push(`最佳命中率 ${accuracy}%（至少 20 发）`);
+      }
     }
+    const recordLine = records.length
+      ? `<br><b style="color:var(--gold)">新纪录：${records.join('；')}</b>`
+      : '';
     save.xp += xp; save.coins += coins; save.kills += kills; save.rp = Math.max(0, save.rp + rpDelta);
     if (win) save.wins++; else save.losses++;
     save.history.unshift({ mode: game.mode.name, win, kills, rp: rpDelta, at: Date.now() });
@@ -872,7 +951,14 @@
     if (e.button === 0) {
       mouse.down = true;
       if (game && !game.paused && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
-        canvas.requestPointerLock().catch?.(() => {});
+        try {
+          const request = canvas.requestPointerLock();
+          if (request && request.catch) {
+            request.catch(() => notifyPointerLockError());
+          }
+        } catch (_) {
+          notifyPointerLockError();
+        }
       }
     }
     if (e.button === 2) ads.active = true;
@@ -884,14 +970,11 @@
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('wheel', (e) => {
     if (!game || game.paused || game.ended || game.mode.knife) return;
-    const list = ownedWeapons();
-    if (list.length < 2) return;
     e.preventDefault();
-    const currentIndex = Math.max(0, list.findIndex(w => w.id === game.entities[0]?.weapon.id));
-    const next = list[(currentIndex + (e.deltaY > 0 ? 1 : -1) + list.length) % list.length];
-    switchWeapon(next.id);
+    cycleWeapon(e.deltaY > 0 ? 1 : -1);
   }, { passive: false });
   window.addEventListener('blur', () => { mouse.down = false; ads.active = false; });
+  document.addEventListener('pointerlockerror', notifyPointerLockError);
 
   async function boot() {
     bindSettings();
