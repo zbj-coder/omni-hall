@@ -59,6 +59,78 @@
   ];
   const ALL_REAGENTS = [...BASIC_REAGENTS, ...ADV_REAGENTS];
 
+  // 化学式资料库：由常见教学离子按电荷平衡生成。
+  // 这里不伪造反应规则；catalog 条目只提供名称/化学式/分类查询。
+  const CATALOG_CATIONS = [
+    { token: 'Na', name: '钠', charge: 1 }, { token: 'K', name: '钾', charge: 1 },
+    { token: 'NH4', name: '铵', charge: 1, poly: true }, { token: 'Ag', name: '银', charge: 1 },
+    { token: 'Mg', name: '镁', charge: 2 }, { token: 'Ca', name: '钙', charge: 2 },
+    { token: 'Ba', name: '钡', charge: 2 }, { token: 'Zn', name: '锌', charge: 2 },
+    { token: 'Fe', name: '亚铁', charge: 2 }, { token: 'Cu', name: '铜', charge: 2 },
+    { token: 'Pb', name: '铅', charge: 2 }, { token: 'Mn', name: '锰', charge: 2 },
+    { token: 'Hg', name: '汞', charge: 2 }, { token: 'Sn', name: '亚锡', charge: 2 },
+    { token: 'Ni', name: '镍', charge: 2 }, { token: 'Co', name: '钴', charge: 2 },
+    { token: 'Sr', name: '锶', charge: 2 }, { token: 'Al', name: '铝', charge: 3 },
+    { token: 'Fe', name: '铁', charge: 3 }, { token: 'Cr', name: '铬', charge: 3 }
+  ];
+  const CATALOG_ANIONS = [
+    { token: 'Cl', root: '氯', charge: 1, mode: 'binary' },
+    { token: 'Br', root: '溴', charge: 1, mode: 'binary' },
+    { token: 'I', root: '碘', charge: 1, mode: 'binary' },
+    { token: 'F', root: '氟', charge: 1, mode: 'binary' },
+    { token: 'S', root: '硫', charge: 2, mode: 'binary' },
+    { token: 'O', root: '氧', charge: 2, mode: 'binary' },
+    { token: 'OH', root: '氢氧', charge: 1, mode: 'hydroxide', poly: true, group: '氢氧化物' },
+    { token: 'NO3', root: '硝酸', charge: 1, poly: true },
+    { token: 'NO2', root: '亚硝酸', charge: 1, poly: true },
+    { token: 'ClO3', root: '氯酸', charge: 1, poly: true },
+    { token: 'ClO', root: '次氯酸', charge: 1, poly: true },
+    { token: 'MnO4', root: '高锰酸', charge: 1, poly: true },
+    { token: 'HCO3', root: '碳酸氢', charge: 1, poly: true, before: true },
+    { token: 'H2PO4', root: '磷酸二氢', charge: 1, poly: true, before: true },
+    { token: 'HSO4', root: '硫酸氢', charge: 1, poly: true, before: true },
+    { token: 'CH3COO', root: '醋酸', charge: 1, poly: true },
+    { token: 'SO4', root: '硫酸', charge: 2, poly: true },
+    { token: 'SO3', root: '亚硫酸', charge: 2, poly: true },
+    { token: 'CO3', root: '碳酸', charge: 2, poly: true },
+    { token: 'HPO4', root: '磷酸氢', charge: 2, poly: true, before: true },
+    { token: 'CrO4', root: '铬酸', charge: 2, poly: true },
+    { token: 'Cr2O7', root: '重铬酸', charge: 2, poly: true },
+    { token: 'S2O3', root: '硫代硫酸', charge: 2, poly: true },
+    { token: 'C2O4', root: '草酸', charge: 2, poly: true },
+    { token: 'PO4', root: '磷酸', charge: 3, poly: true }
+  ];
+  const subscriptDigits = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉' };
+  const toSubscript = (n) => String(n).split('').map(d => subscriptDigits[d] || d).join('');
+  const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  function ionPart(token, count, poly) {
+    if (count <= 1) return token;
+    return `${poly ? `(${token})` : token}${toSubscript(count)}`;
+  }
+  function catalogFormula(c, a) {
+    const lcm = (c.charge * a.charge) / gcd(c.charge, a.charge);
+    const cn = lcm / c.charge;
+    const an = lcm / a.charge;
+    return `${ionPart(c.token, cn, c.poly)}${ionPart(a.token, an, a.poly)}`;
+  }
+  function catalogName(c, a) {
+    if (a.mode === 'binary') return `${a.root}化${c.name}`;
+    if (a.mode === 'hydroxide') return `${a.root}化${c.name}`;
+    return `${a.root}${c.name}`;
+  }
+  const CHEM_CATALOG = CATALOG_CATIONS.flatMap(c => CATALOG_ANIONS.map(a => {
+    const group = a.group || (a.mode === 'binary' ? (a.token === 'O' ? '氧化物' : '盐') : (a.root.includes('酸') ? '盐' : '化合物'));
+    return {
+      id: `catalog-${c.token}-${a.token}-${c.charge}-${a.charge}`,
+      name: catalogName(c, a),
+      formula: catalogFormula(c, a),
+      category: group,
+      desc: `${group}资料卡：由 ${c.name}离子（${c.charge > 0 ? '+' : ''}${c.charge}）与${a.root}根/离子（${a.charge}−）按电荷平衡生成。当前未配置可观察反应规则。`,
+      catalog: true
+    };
+  }));
+  const catalogFilter = { q: '', shown: 60 };
+
   const APPARATUS = [
     ['试管', '反应容器', 'tube'], ['烧杯', '反应容器', 'beaker'], ['锥形瓶', '反应容器', 'flask'],
     ['圆底烧瓶', '反应容器', 'flask'], ['平底烧瓶', '反应容器', 'flask'], ['蒸馏烧瓶', '反应容器', 'distill'],
@@ -749,10 +821,35 @@
     const adv = ADV_REAGENTS.filter(match);
     $('#basicReagents').innerHTML = basic.map(reagentButton).join('') || '<p class="muted">没有匹配的基础试剂。</p>';
     $('#advancedReagents').innerHTML = adv.map(reagentButton).join('') || '<p class="muted">没有匹配的进阶试剂。</p>';
-    $('#chemCount').textContent = `${ALL_REAGENTS.length} 种`;
+    $('#chemCount').textContent = `${ALL_REAGENTS.length} 种可模拟`;
     document.querySelectorAll('[data-reagent]').forEach(btn => {
       btn.addEventListener('click', () => addReagent(ALL_REAGENTS.find(x => x.id === btn.dataset.reagent)));
       btn.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/reagent', btn.dataset.reagent));
+    });
+  }
+  function renderCatalog() {
+    const grid = $('#catalogGrid');
+    if (!grid) return;
+    const q = catalogFilter.q.trim().toLowerCase();
+    const matches = CHEM_CATALOG.filter(r => !q || `${r.name}${r.formula}${r.category}`.toLowerCase().includes(q));
+    const shown = matches.slice(0, catalogFilter.shown);
+    $('#catalogCount').textContent = `${CHEM_CATALOG.length} 条`;
+    grid.innerHTML = shown.map(r => `
+      <button type="button" class="catalog-card" data-catalog="${r.id}">
+        <b>${r.name}</b><small>${r.formula}</small><em>${r.category}</em>
+      </button>`).join('') || '<p class="muted">没有匹配的资料卡。</p>';
+    const more = $('#catalogMore');
+    if (more) {
+      more.classList.toggle('hidden', matches.length <= catalogFilter.shown);
+      more.textContent = `再显示 ${Math.min(60, matches.length - catalogFilter.shown)} 条（共 ${matches.length} 条）`;
+    }
+    grid.querySelectorAll('[data-catalog]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = CHEM_CATALOG.find(x => x.id === btn.dataset.catalog);
+        if (!item) return;
+        addLog(`<b>资料卡：${item.name}</b>（${item.formula}）。${item.desc}`, '');
+        toast(`${item.name} ${item.formula}`);
+      });
     });
   }
   function addApparatusChip(name, x, y) {
@@ -812,8 +909,18 @@
   }
   function initUI() {
     renderReagents();
+    renderCatalog();
     renderApparatus();
     $('#chemSearch').addEventListener('input', (e) => renderReagents(e.target.value));
+    $('#catalogSearch')?.addEventListener('input', (e) => {
+      catalogFilter.q = e.target.value;
+      catalogFilter.shown = 60;
+      renderCatalog();
+    });
+    $('#catalogMore')?.addEventListener('click', () => {
+      catalogFilter.shown += 60;
+      renderCatalog();
+    });
     initDragAndDrop();
     $('#heatBtn').addEventListener('click', () => {
       chem.heating = !chem.heating;
@@ -877,6 +984,7 @@
     requestAnimationFrame(draw);
     window.addEventListener('resize', resizeCanvas);
   }
+  window.QiluLabCatalog = CHEM_CATALOG;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 })();

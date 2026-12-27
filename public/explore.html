@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拓展实验室 · 万象互动馆</title>
+<style>
+:root{--bg:#07111c;--panel:rgba(10,24,38,.86);--line:rgba(148,197,255,.2);--text:#eaf6ff;--muted:#91b2c7;--cyan:#67e8f9;--gold:#fbbf24}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 20% 0,rgba(56,189,248,.16),transparent 34%),var(--bg);color:var(--text);font-family:Inter,"Microsoft YaHei",system-ui,sans-serif;min-height:100vh}
+header{padding:18px 22px 12px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}.back{color:var(--cyan);text-decoration:none;font-weight:900;border:1px solid var(--line);border-radius:999px;padding:9px 14px;background:rgba(255,255,255,.05)}.titles h1{font-size:20px;margin:0}.titles p{margin:3px 0 0;color:var(--muted);font-size:12px}
+.tools{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}.tools button,.tools a{border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--text);border-radius:11px;padding:9px 12px;font:900 12px inherit;cursor:pointer;text-decoration:none}
+.tabs{padding:0 22px;display:flex;gap:8px;flex-wrap:wrap}.tab{border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--muted);border-radius:14px 14px 0 0;padding:11px 16px;font:950 13px inherit;cursor:pointer}.tab.on{color:#03101a;background:linear-gradient(100deg,var(--cyan),#7dd3fc);border-color:transparent}
+.stage{margin:0 22px 16px;border:1px solid var(--line);border-radius:0 20px 20px 20px;overflow:hidden;background:#050b12;box-shadow:0 24px 80px rgba(0,0,0,.38);height:calc(100vh - 178px);min-height:560px;position:relative}.stage iframe{width:100%;height:100%;border:0;display:block;background:#fff}.notice{margin:0 22px 22px;border:1px solid rgba(251,191,36,.24);background:rgba(251,191,36,.08);color:#d9e8f2;border-radius:16px;padding:13px 15px;font-size:12px;line-height:1.75}.notice b{color:var(--gold)}.notice a{color:var(--cyan)}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-weight:900;letter-spacing:.08em;pointer-events:none}.loading.hide{display:none}
+@media(max-width:760px){header{padding:14px}.stage{margin:0 10px 12px;height:calc(100vh - 220px);min-height:480px}.tabs{padding:0 10px}.notice{margin:0 10px 16px}.tools{width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="/">← 返回大厅</a>
+  <div class="titles"><h1>拓展实验室</h1><p>官方页面内嵌容器 · 保留原作者数据与许可 · 不复制受限数据</p></div>
+  <div class="tools">
+    <button id="reloadBtn" type="button">重载</button>
+    <button id="fullBtn" type="button">全屏</button>
+    <a id="openBtn" href="#" target="_blank" rel="noopener noreferrer">新窗口打开</a>
+  </div>
+</header>
+<nav class="tabs">
+  <button class="tab on" data-tab="physics" type="button">物理公式沙盒</button>
+  <button class="tab" data-tab="atlas" type="button">江山时序历史地图</button>
+</nav>
+<main class="stage" id="stage">
+  <div class="loading" id="loading">正在载入官方页面…</div>
+  <iframe id="frame" title="拓展互动内容" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>
+</main>
+<section class="notice" id="notice"></section>
+<script>
+const SOURCES={
+  physics:{
+    url:'https://physics-sandbox-881.pages.dev/',
+    title:'物理公式沙盒',
+    notice:'内容来自第三方站点 <a href="https://physics-sandbox-881.pages.dev/" target="_blank" rel="noopener noreferrer">physics-sandbox-881.pages.dev</a>。当前未发现明确开源许可证，因此本站只做官方页面嵌入与快捷容器，不搬运、不改写其源码；如作者要求移除，请联系站长处理。'
+  },
+  atlas:{
+    url:'https://deanchen.me/jiangshan-map/?embed=1&year=-403',
+    title:'江山时序 · 中国历史地图',
+    notice:'地图来自 <a href="https://deanchen.me/jiangshan-map/" target="_blank" rel="noopener noreferrer">江山时序 Jiangshan Atlas</a>。项目代码与可再分发图层采用 GPL-3.0；郡州府边界含 CHGIS 受限数据，仅限原站非商业学术科普展示，因此这里使用官方 <code>embed=1</code> 嵌入而不是复制数据。历史边界为示意性近似，非精确测绘或权威边界依据。'
+  }
+};
+const frame=document.getElementById('frame'),loading=document.getElementById('loading'),notice=document.getElementById('notice'),openBtn=document.getElementById('openBtn');
+let current='physics';
+function load(key){
+  current=key;const s=SOURCES[key];
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===key));
+  loading.classList.remove('hide');frame.src=s.url;openBtn.href=s.url;notice.innerHTML=s.notice;document.title=s.title+' · 万象互动馆';
+}
+frame.addEventListener('load',()=>loading.classList.add('hide'));
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>load(b.dataset.tab)));
+document.getElementById('reloadBtn').addEventListener('click',()=>{loading.classList.remove('hide');frame.src=SOURCES[current].url;});
+document.getElementById('fullBtn').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.getElementById('stage').requestFullscreen();}catch(e){}});
+load('physics');
+</script>
+</body>
+</html>

@@ -38,6 +38,13 @@
           <h3>进阶试剂 <span class="lock-mini">关注解锁</span></h3>
           <div class="reagent-grid" id="advancedReagents"></div>
         </div>
+        <div class="rack-group catalog-group">
+          <h3>化学式资料库 <small id="catalogCount"></small></h3>
+          <input class="chem-search" id="catalogSearch" placeholder="搜索 500 种名称 / 化学式，如 硫酸铜、CuSO₄">
+          <div class="catalog-grid" id="catalogGrid"></div>
+          <button type="button" class="catalog-more" id="catalogMore">显示更多资料卡</button>
+          <small class="catalog-note">资料卡用于名称、化学式和离子组成查询；未配置反应规则，不会伪装成可倒入烧杯的实验反应。</small>
+        </div>
         <div class="rack-group">
           <h3>器材架 <small id="apparatusCount"></small></h3>
           <input class="chem-search" id="apparatusSearch" placeholder="搜索器材，如 试管 / 冷凝管 / 托盘天平">
