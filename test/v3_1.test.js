@@ -128,6 +128,41 @@ async function pureTests() {
     assert.match(buildRewardClaimId('daily-login', { userId: 'u1', date: day }), /^eco:daily-login:u1:2026-12-27$/);
     assert.match(buildRewardClaimId('fps-match-win', { userId: 'u1', matchId: 'm1' }), /m1$/);
     assert.strictEqual(buildRewardClaimId('fps-match-win', { userId: 'u1' }), null);
+    assert.match(
+      buildRewardClaimId('course-complete', { userId: 'u1', courseId: 'xiangqi-1-1' }),
+      /course:xiangqi-1-1$/
+    );
+    assert.notStrictEqual(
+      buildRewardClaimId('course-complete', { userId: 'u1', courseId: 'a' }),
+      buildRewardClaimId('course-complete', { userId: 'u1', courseId: 'b' })
+    );
+  });
+
+  await test('v3.4 FPS 使用朝向相对移动、子步碰撞和枪口世界坐标', () => {
+    const ops = fs.readFileSync(path.join(__dirname, '..', 'public', 'squad-ops.js'), 'utf8');
+    const renderer = fs.readFileSync(path.join(__dirname, '..', 'public', 'squad-3d.js'), 'utf8');
+    assert.ok(ops.includes('Math.cos(p.angle) * f - Math.sin(p.angle) * s'));
+    assert.ok(ops.includes('moveEntity(p, dx, dy)'));
+    assert.ok(ops.includes('target.hitRadius'));
+    assert.ok(ops.includes('getMuzzleWorld'));
+    assert.ok(renderer.includes('function getMuzzleWorld'));
+    assert.ok(renderer.includes('tr.h1'));
+  });
+
+  await test('v3.4 实验室点击器材生成可操作的 2D 器材卡', () => {
+    const lab = fs.readFileSync(path.join(__dirname, '..', 'public', 'lab.js'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'lab.css'), 'utf8');
+    assert.ok(lab.includes('bench-2d'));
+    assert.ok(lab.includes('apparatusInteraction(name)'));
+    assert.ok(lab.includes("chip.querySelector('.chip-use')"));
+    assert.ok(css.includes('.bench-2d-art svg'));
+  });
+
+  await test('v3.4 云存档支持导出、导入和同步状态 API', () => {
+    const cloud = fs.readFileSync(path.join(__dirname, '..', 'public', 'cloud-save.js'), 'utf8');
+    for (const token of ['async function exportAll', 'async function importAll', 'function getSyncState', 'downloadExport']) {
+      assert.ok(cloud.includes(token), token);
+    }
   });
 }
 
@@ -163,7 +198,7 @@ async function httpTests() {
   await test('v3.1 健康检查包含 FPS 房间状态', async () => {
     const h = await api('/api/health');
     assert.strictEqual(h.status, 200);
-    assert.strictEqual(h.data.version, '3.1.0');
+    assert.strictEqual(h.data.version, '3.4.0');
     assert.ok(h.data.fps);
   });
 
@@ -197,6 +232,32 @@ async function httpTests() {
     assert.strictEqual(second.data.wallet.coins, 100);
   });
 
+  await test('课程奖励按 courseId 幂等发放', async () => {
+    const payload = { source: 'course-complete', courseId: `course-${Date.now()}-1` };
+    const first = await api('/api/economy/claim', {
+      method: 'POST',
+      headers: { Cookie: cookie },
+      body: JSON.stringify(payload)
+    });
+    assert.strictEqual(first.status, 201, JSON.stringify(first.data));
+    assert.strictEqual(first.data.wallet.coins, 140);
+    const second = await api('/api/economy/claim', {
+      method: 'POST',
+      headers: { Cookie: cookie },
+      body: JSON.stringify(payload)
+    });
+    assert.strictEqual(second.status, 200);
+    assert.strictEqual(second.data.duplicate, true);
+    assert.strictEqual(second.data.wallet.coins, 140);
+
+    const invalid = await api('/api/economy/claim', {
+      method: 'POST',
+      headers: { Cookie: cookie },
+      body: JSON.stringify({ source: 'course-complete' })
+    });
+    assert.strictEqual(invalid.status, 400);
+  });
+
   await test('余额不足时购买被拒绝且不产生负数', async () => {
     const buy = await api('/api/economy/purchase', {
       method: 'POST',
@@ -206,7 +267,7 @@ async function httpTests() {
     assert.strictEqual(buy.status, 409);
     assert.strictEqual(buy.data.code, 'WALLET_TX_REJECTED');
     const wallet = await api('/api/economy/wallet', { headers: { Cookie: cookie } });
-    assert.strictEqual(wallet.data.wallet.coins, 100);
+    assert.strictEqual(wallet.data.wallet.coins, 140);
   });
 
   let roomCode = '';
@@ -258,7 +319,7 @@ async function httpTests() {
       body: JSON.stringify({ source: 'fps-match-win', matchId })
     });
     assert.strictEqual(claim.status, 201, JSON.stringify(claim.data));
-    assert.strictEqual(claim.data.wallet.coins, 300);
+    assert.strictEqual(claim.data.wallet.coins, 340);
 
     const duplicate = await api('/api/economy/claim', {
       method: 'POST',
@@ -267,7 +328,7 @@ async function httpTests() {
     });
     assert.strictEqual(duplicate.status, 200);
     assert.strictEqual(duplicate.data.duplicate, true);
-    assert.strictEqual(duplicate.data.wallet.coins, 300);
+    assert.strictEqual(duplicate.data.wallet.coins, 340);
   });
 }
 

@@ -226,7 +226,7 @@ h2{font-size:18px;margin:4px 0 10px}.muted{color:var(--muted);font-size:13px;lin
 </div>
 
 <script src="/xiangqi-engine.js"></script>
-<script src="/xiangqi-courses.js?v=2.11.0"></script>
+<script src="/xiangqi-courses.js?v=3.4.0"></script>
 <script>
 (function(){
   'use strict';
@@ -624,6 +624,14 @@ h2{font-size:18px;margin:4px 0 10px}.muted{color:var(--muted);font-size:13px;lin
       courseProgress.done[id]=true;
       if(id<COURSES.total) courseProgress.currentId=id+1;
       toast('第 '+id+' 节完成，进度已保存');
+      if(window.QiluEconomy){
+        window.QiluEconomy.claim('course-complete',{
+          courseId:'xiangqi-course-'+id,
+          completionHash:'local:'+id+':'+(COURSES.get(id)?.updatedAt||'v1')
+        }).then(function(reward){
+          if(reward && !reward.duplicate) toast('课程奖励 '+((reward.transaction&&reward.transaction.amount)||40)+' 金币已到账');
+        }).catch(function(){ /* 未登录或服务端暂不可用时，课程进度仍保留在本地/云存档 */ });
+      }
     }
     saveCourseProgress();renderLessons();showLesson();
   }

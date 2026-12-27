@@ -288,6 +288,8 @@
       if (token !== view.modelToken) return;
       const weapon = prepareWeaponModel(source, targetLength);
       weapon.traverse((obj) => {
+        // 第一人称模型挂在相机节点上，包围盒随相机运动，关闭视锥剔除可避免闪现/消失。
+        obj.frustumCulled = false;
         if (obj.isMesh) {
           obj.castShadow = false;
           obj.receiveShadow = false;
@@ -553,8 +555,8 @@
       }
       const position = line.geometry.attributes.position;
       const arr = position.array;
-      arr[0] = tr.x1; arr[1] = 17; arr[2] = tr.y1;
-      arr[3] = tr.x2; arr[4] = 13; arr[5] = tr.y2;
+      arr[0] = tr.x1; arr[1] = Number.isFinite(tr.h1) ? tr.h1 : 17; arr[2] = tr.y1;
+      arr[3] = tr.x2; arr[4] = Number.isFinite(tr.h2) ? tr.h2 : 13; arr[5] = tr.y2;
       position.needsUpdate = true;
       line.material.color.set(tr.color);
       line.material.opacity = Math.max(0, Math.min(1, tr.life / .09));
@@ -688,6 +690,18 @@
     renderer.render(scene, camera);
   }
 
+  function getMuzzleWorld() {
+    if (!camera) return null;
+    const view = views.get(0);
+    const muzzle = view?.fpsMuzzle;
+    if (!muzzle) return null;
+    camera.updateMatrixWorld(true);
+    muzzle.updateWorldMatrix(true, false);
+    const world = new THREE.Vector3();
+    muzzle.getWorldPosition(world);
+    return { x: world.x, y: world.y, z: world.z };
+  }
+
   function pointerToWorld(clientX, clientY, canvas) {
     if (!renderer || !camera || !groundPlane) return null;
     const rect = canvas.getBoundingClientRect();
@@ -719,6 +733,7 @@
     },
     render,
     pointerToWorld,
+    getMuzzleWorld,
     stop,
     adsFactor() {
       return adsValue > .35 ? .42 + adsValue * .18 : 1;

@@ -4250,6 +4250,15 @@
       cloudProfile.cloudRating=data.rating;
       if(data.player) cloudProfile.cloudGames=data.player.games;
       saveCloudProfile();
+      if(data.verified && record.result==='win' && window.QiluEconomy){
+        window.QiluEconomy.claim('chess-win',{matchId:record.id})
+          .then(reward=>{
+            if(reward && !reward.duplicate){
+              setApiStatus(`云端已仲裁获胜，奖励 ${reward.transaction?.amount || 120} 金币已入账。`,true);
+            }
+          })
+          .catch(()=>{ /* 未登录或凭证暂不可领时不阻断棋谱同步 */ });
+      }
       if(data.duplicate){
         setApiStatus('这局已经同步过，未重复计分。',true);
       }else if(data.rated){

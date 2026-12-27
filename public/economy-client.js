@@ -45,9 +45,17 @@
   }
 
   function claim(source, payload = {}, claimId = null) {
+    const extra = payload && typeof payload === 'object' ? payload : {};
     return request('/api/economy/claim', {
       method: 'POST',
-      body: JSON.stringify({ source, claimId: claimId || undefined, payload })
+      body: JSON.stringify({
+        source,
+        claimId: claimId || extra.claimId || undefined,
+        matchId: extra.matchId,
+        courseId: extra.courseId,
+        completionHash: extra.completionHash,
+        payload: extra.payload || (Object.keys(extra).some(k => ['matchId', 'courseId', 'completionHash', 'claimId'].includes(k)) ? undefined : payload)
+      })
     });
   }
 

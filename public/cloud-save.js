@@ -7,6 +7,7 @@
   const localKey = (game) => `qilu-save:${game}`;
   const errorKey = 'qilu-cloud-save-errors';
   const games = new Map();
+  const KNOWN_GAMES = ['lab-progress', 'squad-ops', 'apex-dusk', 'chess-review', 'xiangqi-review', 'xiangqi-courses'];
 
   function meta(game) {
     if (!games.has(game)) {
@@ -382,6 +383,104 @@
     return meta(game).conflict;
   }
 
+  function listLocalGames() {
+    const prefix = 'qilu-save:';
+    const games = new Set();
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i) || '';
+        if (!key.startsWith(prefix)) continue;
+        const rest = key.slice(prefix.length);
+        const game = rest.split(':')[0];
+        if (game && !rest.includes(':') && /^[a-z0-9_-]{1,48}$/i.test(game)) games.add(game);
+      }
+    } catch (_) { /* 隐私模式等场景返回空列表 */ }
+    KNOWN_GAMES.forEach(game => games.add(game));
+    return [...games].sort();
+  }
+
+  async function exportAll(options = {}) {
+    const includeCloud = options.includeCloud !== false;
+    const names = options.games?.length ? options.games : listLocalGames();
+    const saves = {};
+    const user = includeCloud ? await me(true) : null;
+    for (const game of names) {
+      const local = readLocal(game);
+      let cloud = null;
+      if (user) {
+        try {
+          const res = await fetch(`/api/game-saves/${encodeURIComponent(game)}`, { credentials: 'include' });
+          if (res.ok) {
+            const json = await res.json();
+            cloud = json.save || null;
+          }
+        } catch (_) { cloud = null; }
+      }
+      if (local || cloud) saves[game] = { local, cloud, exportedAt: new Date().toISOString() };
+    }
+    return {
+      app: 'qilu-hall-saves',
+      formatVersion: 1,
+      exportedAt: new Date().toISOString(),
+      authenticated: !!user,
+      saves
+    };
+  }
+
+  function downloadExport(bundle) {
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `qilu-saves-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function importAll(fileOrText, options = {}) {
+    const text = typeof fileOrText === 'string' ? fileOrText : await fileOrText.text();
+    const bundle = JSON.parse(text);
+    if (!bundle || bundle.app !== 'qilu-hall-saves' || !bundle.saves || typeof bundle.saves !== 'object') {
+      throw new Error('不是有效的万象互动馆存档备份文件');
+    }
+    const mode = options.mode === 'cloud' ? 'cloud' : 'local';
+    const imported = [];
+    for (const [game, entry] of Object.entries(bundle.saves)) {
+      if (!/^[a-z0-9_-]{1,48}$/i.test(game)) continue;
+      const chosen = mode === 'cloud' ? (entry.cloud || entry.local) : (entry.local || entry.cloud);
+      const payload = chosen?.data !== undefined ? chosen : { data: chosen?.data ?? chosen };
+      if (!payload || payload.data === undefined) continue;
+      const version = Number(payload.version || 1);
+      writeLocal(game, {
+        data: payload.data,
+        version,
+        revision: payload.revision || 0,
+        updatedAt: payload.updatedAt || new Date().toISOString(),
+        importedAt: new Date().toISOString()
+      });
+      if (options.syncCloud) await save(game, payload.data, version, { immediate: true });
+      imported.push(game);
+    }
+    return { ok: true, imported, count: imported.length };
+  }
+
+  function getSyncState(game) {
+    const m = meta(game);
+    const local = readLocal(game);
+    return {
+      game,
+      dirty: !!m.dirty,
+      inflight: !!m.inflight,
+      revision: m.revision,
+      serverRevision: m.serverRevision,
+      failures: m.failures,
+      conflict: !!m.conflict,
+      lastLocalUpdate: local?.updatedAt || null
+    };
+  }
+
   window.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       for (const [game, m] of games) {
@@ -390,5 +489,8 @@
     }
   });
 
-  window.QiluCloudSave = { me, load, save, flush, resolveConflict, getConflict, diffConflict, readLocal, writeLocal };
+  window.QiluCloudSave = {
+    me, load, save, flush, resolveConflict, getConflict, diffConflict, readLocal, writeLocal,
+    listLocalGames, exportAll, downloadExport, importAll, getSyncState
+  };
 })();

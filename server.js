@@ -42,7 +42,7 @@ const MAX_BODY = Number(process.env.MAX_BODY || 1.5 * 1024 * 1024);
 const ADMIN_TOKEN = String(process.env.ADMIN_TOKEN || '').trim();
 const ALLOWED_ORIGIN = process.env.CORS_ORIGIN || '';
 const ALLOW_REGISTRATION = String(process.env.ALLOW_REGISTRATION || '1') !== '0';
-const VERSION = '3.1.0';
+const VERSION = '3.4.0';
 
 const store = new Store(null);
 const auth = new Auth(store, { allowRegistration: ALLOW_REGISTRATION });
@@ -193,15 +193,15 @@ function acceptsGzip(req) {
   return /\bgzip\b/.test(req.headers['accept-encoding'] || '');
 }
 
-const ACCOUNT_WIDGET_TAG = '<script src="/account-widget.js?v=3.1.0" defer></script>';
-const SAVE_MERGE_TAG = '<script src="/save-merge.js?v=3.1.0" defer></script>';
-const CLOUD_SAVE_TAG = '<script src="/cloud-save.js?v=3.1.0" defer></script>';
-const SAVE_CONFLICT_UI_TAG = '<script src="/save-conflict-ui.js?v=3.1.0" defer></script>';
-const ERROR_REPORT_TAG = '<script src="/error-report.js?v=3.1.0" defer></script>';
-const REWARD_LEDGER_TAG = '<script src="/reward-ledger.js?v=3.1.0" defer></script>';
-const ECONOMY_TAG = '<script src="/economy-client.js?v=3.1.0" defer></script>';
-const FPS_NET_TAG = '<script src="/fps-net.js?v=3.1.0" defer></script>';
-const HOME_AUTH_TAG = '<script src="/home-auth.js?v=3.1.0" defer></script>';
+const ACCOUNT_WIDGET_TAG = '<script src="/account-widget.js?v=3.4.0" defer></script>';
+const SAVE_MERGE_TAG = '<script src="/save-merge.js?v=3.4.0" defer></script>';
+const CLOUD_SAVE_TAG = '<script src="/cloud-save.js?v=3.4.0" defer></script>';
+const SAVE_CONFLICT_UI_TAG = '<script src="/save-conflict-ui.js?v=3.4.0" defer></script>';
+const ERROR_REPORT_TAG = '<script src="/error-report.js?v=3.4.0" defer></script>';
+const REWARD_LEDGER_TAG = '<script src="/reward-ledger.js?v=3.4.0" defer></script>';
+const ECONOMY_TAG = '<script src="/economy-client.js?v=3.4.0" defer></script>';
+const FPS_NET_TAG = '<script src="/fps-net.js?v=3.4.0" defer></script>';
+const HOME_AUTH_TAG = '<script src="/home-auth.js?v=3.4.0" defer></script>';
 
 function injectionTagsFor(filePath) {
   const tags = [];
@@ -229,9 +229,9 @@ function injectionTagsFor(filePath) {
   }
   if (/(?:^|[\\/])lab\.html$/i.test(filePath)) {
     tags.push(
-      '<link rel="stylesheet" href="/lab.css?v=3.1.0">',
-      '<script src="/lab-sim.js?v=3.1.0" defer></script>',
-      '<script src="/lab.js?v=3.1.0" defer></script>'
+      '<link rel="stylesheet" href="/lab.css?v=3.4.0">',
+      '<script src="/lab-sim.js?v=3.4.0" defer></script>',
+      '<script src="/lab.js?v=3.4.0" defer></script>'
     );
   }
   if (/(?:^|[\\/])(?:chess|xiangqi)\.html?$/i.test(filePath)) {
@@ -642,6 +642,7 @@ async function handle(req, res) {
 
     const pid = identity.player.player_id;
     let matchId = body.matchId ? String(body.matchId).slice(0, 120) : '';
+    let courseId = body.courseId ? String(body.courseId).slice(0, 120) : '';
     let evidence = null;
 
     if (rule.window === 'match') {
@@ -674,9 +675,24 @@ async function handle(req, res) {
       }
     }
 
+    if (rule.window === 'course') {
+      if (!/^[a-z0-9:._-]{1,120}$/i.test(courseId)) {
+        return sendJson(req, res, 400, { ok: false, error: '缺少合法的课程完成凭证 courseId' });
+      }
+      // 课程进度目前主要保存在云存档/本地，服务端尚不能独立证明每一课完成；
+      // 这里保证同一课程只发一次且留痕，不把它描述成强反作弊证明。
+      evidence = {
+        courseId,
+        attested: true,
+        completionHash: body.completionHash ? String(body.completionHash).slice(0, 160) : null,
+        claimedAt: new Date().toISOString()
+      };
+    }
+
     const claimId = buildRewardClaimId(source, {
       userId: identity.user.user_id,
       matchId,
+      courseId,
       date: new Date()
     });
     if (!claimId) return sendJson(req, res, 400, { ok: false, error: '奖励幂等键生成失败' });
@@ -686,7 +702,7 @@ async function handle(req, res) {
         delta: rule.coins,
         reason: rule.reason,
         idempotencyKey: claimId,
-        meta: { source, matchId: matchId || null, evidence, clientPayload: body.payload || null }
+        meta: { source, matchId: matchId || null, courseId: courseId || null, evidence, clientPayload: body.payload || null }
       });
       return sendJson(req, res, result.duplicate ? 200 : 201, {
         ok: true,

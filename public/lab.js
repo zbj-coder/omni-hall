@@ -1001,7 +1001,7 @@
     if (lab3dLoading) return lab3dLoading;
     lab3dLoading = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/lab-3d.js?v=2.12.0';
+      script.src = '/lab-3d.js?v=3.4.0';
       script.onload = () => window.QiluLab3D ? resolve(window.QiluLab3D) : reject(new Error('3D 观察器未就绪'));
       script.onerror = () => reject(new Error('3D 观察器加载失败'));
       document.head.appendChild(script);
@@ -1048,6 +1048,29 @@
     };
   }
 
+  function apparatusInteraction(name) {
+    const quick = apparatusQuickAction(name);
+    if (quick) return quick;
+    if (/导管|橡胶管|玻璃管|软管/.test(name)) {
+      return { label: '连接导管', run: () => $('#connectPipeBtn')?.click() };
+    }
+    if (/气囊|集气袋/.test(name)) {
+      return { label: '连接气囊', run: () => $('#connectBagBtn')?.click() };
+    }
+    if (/集气瓶|广口瓶/.test(name)) {
+      return { label: '作为收集瓶导气', run: () => {
+        $('#connectPipeBtn')?.click();
+        setTimeout(() => $('#transferGasBtn')?.click(), 80);
+      } };
+    }
+    if (/漏斗/.test(name)) {
+      return { label: '放入漏斗并引流', run: () => addLog('漏斗已固定：玻璃棒靠三层滤纸，烧杯口紧靠玻璃棒引流。', '') };
+    }
+    const pour = apparatusPourAction(name);
+    if (pour) return pour;
+    return { label: '放置并观察', run: () => addLog(`已将${name}放到实验台，可拖动位置；双击图标移除。`, '') };
+  }
+
   async function previewApparatus(name) {
     const item = APPARATUS.find(a => a.name === name);
     if (!item) return;
@@ -1073,30 +1096,54 @@
   function addApparatusChip(name, x, y) {
     const layer = $('#apparatusLayer');
     const kind = APPARATUS.find(a => a.name === name)?.kind || 'beaker';
+    const interaction = apparatusInteraction(name);
     const chip = document.createElement('div');
-    chip.className = `apparatus-chip apparatus-model-chip kind-${kind}`;
-    chip.innerHTML = `${apparatusSVG(kind)}<span>${name}</span><button type="button" class="chip3d" title="3D 观察">3D</button>`;
-    chip.style.left = `${clamp(x - 52, 4, Math.max(4, layer.clientWidth - 108))}px`;
-    chip.style.top = `${clamp(y - 18, 4, Math.max(4, layer.clientHeight - 40))}px`;
+    chip.className = `apparatus-chip apparatus-model-chip bench-2d kind-${kind}`;
+    chip.dataset.appName = name;
+    chip.innerHTML = `
+      <button type="button" class="chip3d" title="打开 3D 观察器">3D</button>
+      <div class="bench-2d-art" aria-hidden="true">${apparatusSVG(kind)}</div>
+      <span class="bench-2d-name">${name}</span>
+      <div class="bench-2d-actions">
+        <button type="button" class="chip-use">${interaction.label}</button>
+      </div>`;
+    chip.style.left = `${clamp(x - 58, 4, Math.max(4, layer.clientWidth - 116))}px`;
+    chip.style.top = `${clamp(y - 24, 4, Math.max(4, layer.clientHeight - 132))}px`;
     chip.querySelector('.chip3d')?.addEventListener('click', (e) => {
       e.stopPropagation();
       previewApparatus(name);
+    });
+    chip.querySelector('.chip-use')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      interaction.run();
+      chip.classList.add('used');
+      setTimeout(() => chip.classList.remove('used'), 360);
     });
     chip.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button')) return;
       e.preventDefault();
       chip.setPointerCapture(e.pointerId);
+      chip.classList.add('dragging');
       const move = (ev) => {
         const rect = layer.getBoundingClientRect();
-        chip.style.left = `${clamp(ev.clientX - rect.left - 44, 0, rect.width - 88)}px`;
-        chip.style.top = `${clamp(ev.clientY - rect.top - 16, 0, rect.height - 36)}px`;
+        chip.style.left = `${clamp(ev.clientX - rect.left - 52, 0, rect.width - 104)}px`;
+        chip.style.top = `${clamp(ev.clientY - rect.top - 42, 0, rect.height - 118)}px`;
       };
-      const up = () => { chip.removeEventListener('pointermove', move); chip.removeEventListener('pointerup', up); };
+      const up = (ev) => {
+        chip.classList.remove('dragging');
+        chip.removeEventListener('pointermove', move);
+        chip.removeEventListener('pointerup', up);
+        const overBeaker = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.beaker-wrap,.chem-vessel,.beaker');
+        if (overBeaker && /烧杯|锥形瓶|烧瓶|试管|量筒|容量瓶/.test(name)) interaction.run();
+      };
       chip.addEventListener('pointermove', move); chip.addEventListener('pointerup', up);
     });
-    chip.addEventListener('dblclick', () => chip.remove());
+    chip.addEventListener('dblclick', (e) => {
+      if (e.target.closest('button')) return;
+      chip.remove();
+    });
     layer.appendChild(chip);
-    toast(`${name}已放到实验台，可拖动；双击移除`);
+    toast(`${name}已放到主实验区，可拖动、点击操作或拖到容器上`);
   }
   function initDragAndDrop() {
     const zone = $('#chemDropZone');
@@ -1135,8 +1182,12 @@
       const apparatus = e.dataTransfer.getData('text/apparatus');
       if (reagentId) {
         const source = document.querySelector(`[data-reagent="${CSS.escape(reagentId)}"]`);
+        const targetApparatus = e.target.closest?.('.bench-2d')?.dataset.appName;
         dispensePackage(source);
         addReagent(ALL_REAGENTS.find(r => r.id === reagentId));
+        if (targetApparatus) {
+          addLog(`试剂已按滴加/倾倒流程加入与「${targetApparatus}」配套的主反应容器；可点击器材卡片上的操作按钮继续。`, '');
+        }
       }
       if (apparatus) addApparatusChip(apparatus, e.clientX - rect.left, e.clientY - rect.top);
     });

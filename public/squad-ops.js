@@ -370,7 +370,7 @@
     const weapon = WEAPONS.find(w => w.id === opts.weapon) || WEAPONS[2];
     return {
       id: opts.id, name: opts.name, team: opts.team, isPlayer: !!opts.isPlayer,
-      x: opts.x, y: opts.y, r: 15, hp: 100, armor: 50, angle: 0, pitch: 0, weapon,
+      x: opts.x, y: opts.y, r: 12, moveRadius: 11, hitRadius: 14, hp: 100, armor: 50, angle: 0, pitch: 0, weapon,
       mag: weapon.mag, reload: 0, fireCd: 0, kills: 0, deaths: 0, respawn: 0,
       ai: opts.ai || null, strafe: Math.random() < .5 ? 1 : -1, think: rand(.1, .6),
       hitFlash: 0, muzzle: 0, kind: opts.kind || 'grunt', dummy: !!opts.dummy,
@@ -427,11 +427,22 @@
   function rects() { return MAPS[selectedMap].blocks.map(([x, y, w, h]) => ({ x, y, w, h })); }
   function collideWalls(e) {
     if (FpsCore) {
-      const solved = FpsCore.resolveCircleWorld(e.x, e.y, e.r, rects(), W, H);
+      const solved = FpsCore.resolveCircleWorld(e.x, e.y, e.moveRadius || e.r || 12, rects(), W, H);
       e.x = solved.x; e.y = solved.y;
       return;
     }
     e.x = clamp(e.x, 24, W - 24); e.y = clamp(e.y, 24, H - 24);
+  }
+  function moveEntity(e, dx, dy) {
+    const distance = Math.hypot(dx, dy);
+    if (distance < 1e-6) return;
+    // 固定步长碰撞推进，避免低帧率或高速冲锋时跨过薄墙。
+    const steps = Math.max(1, Math.min(6, Math.ceil(distance / 5)));
+    for (let i = 0; i < steps; i++) {
+      e.x += dx / steps;
+      e.y += dy / steps;
+      collideWalls(e);
+    }
   }
   function rayRect(ox, oy, dx, dy, r) {
     if (FpsCore) return FpsCore.rayAABB(ox, oy, dx, dy, r);
@@ -462,7 +473,8 @@
     const proj = ex * dx + ey * dy;
     if (proj < 0) return null;
     const perp2 = ex * ex + ey * ey - proj * proj;
-    const rr = (target.r + 2) ** 2;
+    const hitRadius = target.hitRadius || target.r || 14;
+    const rr = (hitRadius + 1.5) ** 2;
     if (perp2 > rr) return null;
     const back = Math.sqrt(rr - perp2);
     return proj - back >= 0 ? proj - back : proj;
@@ -595,7 +607,22 @@
         if (tt !== null && tt < hitT) { hitT = tt; hit = t; }
       }
       const ex = e.x + dx * hitT, ey = e.y + dy * hitT;
-      game.tracers.push({ x1: e.x + dx * 18, y1: e.y + dy * 18, x2: ex, y2: ey, life: .09, color: e.isPlayer ? '#8df3ff' : (e.team === 'blue' ? '#7cffc0' : '#ff7d94') });
+      let originX = e.x + dx * 18;
+      let originY = e.y + dy * 18;
+      let originHeight = e.isPlayer ? 24 : 17;
+      if (e.isPlayer && window.Squad3D?.getMuzzleWorld) {
+        const muzzleWorld = window.Squad3D.getMuzzleWorld();
+        if (muzzleWorld && Number.isFinite(muzzleWorld.x)) {
+          originX = muzzleWorld.x;
+          originY = muzzleWorld.z;
+          originHeight = muzzleWorld.y;
+        }
+      }
+      game.tracers.push({
+        x1: originX, y1: originY, h1: originHeight, x2: ex, y2: ey, h2: 13,
+        life: .09,
+        color: e.isPlayer ? '#8df3ff' : (e.team === 'blue' ? '#7cffc0' : '#ff7d94')
+      });
       if (hit) {
         landed = true;
         damage(hit, w.dmg * rand(.9, 1.12) * (e.damageMul || 1), e);
@@ -662,13 +689,20 @@
     const p = game.entities[0];
     if (p.respawn > 0 || (game.mode.survival && game.endTimer > 0)) return;
     const pad = pollGamepad();
-    let mx = pad.mx + touchInput.mx, my = pad.my + touchInput.my;
-    if (keys.KeyW) my--; if (keys.KeyS) my++; if (keys.KeyA) mx--; if (keys.KeyD) mx++;
-    const len = Math.hypot(mx, my);
-    if (len > 1) { mx /= len; my /= len; }
+    // mx 为左右（右为正），forwardAxis 为前后（前为正）。触屏左摇杆向上时 ny 为负。
+    const strafe = clamp((pad.mx || 0) + (touchInput.mx || 0)
+      + (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), -1, 1);
+    const forwardAxis = clamp(-(pad.my || 0) - (touchInput.my || 0)
+      + (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), -1, 1);
+    const inputLen = Math.hypot(strafe, forwardAxis);
+    const norm = inputLen > 1 ? 1 / inputLen : 1;
+    const s = strafe * norm;
+    const f = forwardAxis * norm;
     const speed = keys.ShiftLeft || keys.ShiftRight ? 245 : 185;
-    p.x += mx * speed * dt; p.y += my * speed * dt;
-    collideWalls(p);
+    // 画布/地面坐标采用 y 向下、角度 0 朝 +x；右方向为 angle + 90°。
+    const dx = (Math.cos(p.angle) * f - Math.sin(p.angle) * s) * speed * dt;
+    const dy = (Math.sin(p.angle) * f + Math.cos(p.angle) * s) * speed * dt;
+    moveEntity(p, dx, dy);
 
     let aimX = pad.aimX + touchInput.aimX, aimY = pad.aimY + touchInput.aimY;
     const aimLen = Math.hypot(aimX, aimY);
@@ -712,7 +746,7 @@
     else if (d < preferred - 90) { moveX = -Math.cos(ang); moveY = -Math.sin(ang); }
     else { moveX = Math.cos(ang + Math.PI / 2) * e.strafe; moveY = Math.sin(ang + Math.PI / 2) * e.strafe; }
     const speed = ((knife ? 190 : 145) + diff * 9) * (e.speedMul || 1);
-    e.x += moveX * speed * dt; e.y += moveY * speed * dt; collideWalls(e);
+    moveEntity(e, moveX * speed * dt, moveY * speed * dt);
     if (los && d < e.weapon.range && e.fireCd <= 0 && e.reload <= 0) {
       const error = game.mode.knife ? 0 : (.13 - diff * .018 + (d / e.weapon.range) * .035);
       fire(e, ang + rand(-error, error));
@@ -1145,6 +1179,8 @@
         mode: { ...game.mode },
         pitch: p?.pitch || 0,
         angle: p?.angle || 0,
+        x: p?.x || 0,
+        y: p?.y || 0,
         hp: p?.hp || 0,
         mag: p?.mag || 0,
         respawn: p?.respawn || 0,
