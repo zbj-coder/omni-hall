@@ -1,6 +1,6 @@
 {
   "name": "qilu-chess-api",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "private": true,
   "description": "棋路双棋学习室：账号体系、国际象棋/中国象棋规则仲裁、分棋种 ELO、匹配与中转房间、SQLite/Turso 存储与备份",
   "main": "server.js",
@@ -9,7 +9,7 @@
     "dev": "node --watch server.js",
     "release:check": "node tools/release-check.cjs",
     "smoke:fps": "node tools/fps-smoke.cjs",
-    "test": "node test/chess.test.js && node test/xiangqi.test.js && node test/xiangqi-courses.test.js && node test/v3.test.js && node test/v3_1.test.js && node test/api.test.js"
+    "test": "node test/chess.test.js && node test/xiangqi.test.js && node test/xiangqi-courses.test.js && node test/v3.test.js && node test/v3_1.test.js && node test/apex-v36.test.js && node test/api.test.js"
   },
   "engines": {
     "node": ">=22"

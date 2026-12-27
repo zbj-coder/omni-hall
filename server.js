@@ -42,7 +42,7 @@ const MAX_BODY = Number(process.env.MAX_BODY || 1.5 * 1024 * 1024);
 const ADMIN_TOKEN = String(process.env.ADMIN_TOKEN || '').trim();
 const ALLOWED_ORIGIN = process.env.CORS_ORIGIN || '';
 const ALLOW_REGISTRATION = String(process.env.ALLOW_REGISTRATION || '1') !== '0';
-const VERSION = '3.5.0';
+const VERSION = '3.6.0';
 
 const store = new Store(null);
 const auth = new Auth(store, { allowRegistration: ALLOW_REGISTRATION });
@@ -193,16 +193,16 @@ function acceptsGzip(req) {
   return /\bgzip\b/.test(req.headers['accept-encoding'] || '');
 }
 
-const ACCOUNT_WIDGET_TAG = '<script src="/account-widget.js?v=3.5.0" defer></script>';
-const SAVE_MERGE_TAG = '<script src="/save-merge.js?v=3.5.0" defer></script>';
-const CLOUD_SAVE_TAG = '<script src="/cloud-save.js?v=3.5.0" defer></script>';
-const SAVE_CONFLICT_UI_TAG = '<script src="/save-conflict-ui.js?v=3.5.0" defer></script>';
-const SAVE_MANAGER_TAG = '<script src="/save-manager.js?v=3.5.0" defer></script>';
-const ERROR_REPORT_TAG = '<script src="/error-report.js?v=3.5.0" defer></script>';
-const REWARD_LEDGER_TAG = '<script src="/reward-ledger.js?v=3.5.0" defer></script>';
-const ECONOMY_TAG = '<script src="/economy-client.js?v=3.5.0" defer></script>';
-const FPS_NET_TAG = '<script src="/fps-net.js?v=3.5.0" defer></script>';
-const HOME_AUTH_TAG = '<script src="/home-auth.js?v=3.5.0" defer></script>';
+const ACCOUNT_WIDGET_TAG = '<script src="/account-widget.js?v=3.6.0" defer></script>';
+const SAVE_MERGE_TAG = '<script src="/save-merge.js?v=3.6.0" defer></script>';
+const CLOUD_SAVE_TAG = '<script src="/cloud-save.js?v=3.6.0" defer></script>';
+const SAVE_CONFLICT_UI_TAG = '<script src="/save-conflict-ui.js?v=3.6.0" defer></script>';
+const SAVE_MANAGER_TAG = '<script src="/save-manager.js?v=3.6.0" defer></script>';
+const ERROR_REPORT_TAG = '<script src="/error-report.js?v=3.6.0" defer></script>';
+const REWARD_LEDGER_TAG = '<script src="/reward-ledger.js?v=3.6.0" defer></script>';
+const ECONOMY_TAG = '<script src="/economy-client.js?v=3.6.0" defer></script>';
+const FPS_NET_TAG = '<script src="/fps-net.js?v=3.6.0" defer></script>';
+const HOME_AUTH_TAG = '<script src="/home-auth.js?v=3.6.0" defer></script>';
 
 function injectionTagsFor(filePath) {
   const tags = [];
@@ -227,13 +227,13 @@ function injectionTagsFor(filePath) {
     tags.push(FPS_NET_TAG);
   }
   if (/(?:^|[\\/])apps[\\/]apex-dusk\.html$/i.test(filePath)) {
-    tags.push('<link rel="stylesheet" href="/apex-race.css?v=2.11.0">', '<script src="/apex-race.js?v=2.11.0" defer></script>');
+    tags.push('<link rel="stylesheet" href="/apex-race.css?v=3.6.0">', '<script src="/apex-race.js?v=3.6.0" defer></script>');
   }
   if (/(?:^|[\\/])lab\.html$/i.test(filePath)) {
     tags.push(
-      '<link rel="stylesheet" href="/lab.css?v=3.5.0">',
-      '<script src="/lab-sim.js?v=3.5.0" defer></script>',
-      '<script src="/lab.js?v=3.5.0" defer></script>'
+      '<link rel="stylesheet" href="/lab.css?v=3.6.0">',
+      '<script src="/lab-sim.js?v=3.6.0" defer></script>',
+      '<script src="/lab.js?v=3.6.0" defer></script>'
     );
   }
   if (/(?:^|[\\/])(?:chess|xiangqi)\.html?$/i.test(filePath)) {

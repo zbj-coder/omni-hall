@@ -89,18 +89,55 @@
     el._t = setTimeout(() => el.classList.remove('show'), 1900);
   }
 
-  function trackPath(track, index) {
-    const k = Math.max(3, Math.round(track.turns));
-    const k2 = k * 2 + 1;
+  function hashSeed(text) {
+    let h = 2166136261;
+    for (let i = 0; i < String(text).length; i++) {
+      h ^= String(text).charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function previewRng(seed) {
+    return function () {
+      seed += 1831565813;
+      let t = seed;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function trackPath(track, index, difficulty = 1) {
+    const rng = previewRng(hashSeed(track.id || index));
+    const density = (track.density || 1) * (0.86 + (difficulty - 1) * 0.17);
+    const k = Math.max(5, Math.round((track.baseTurns || track.turns || 8) * density));
+    const sectors = k * 2;
+    const radii = [];
+    for (let i = 0; i < sectors; i++) {
+      const sharp = i % 2 === 0;
+      radii.push(sharp ? 25 + rng() * 13 : 39 + rng() * 12 + track.complexity * 10);
+    }
     let d = '';
-    for (let i = 0; i <= 96; i++) {
-      const u = i / 96 * Math.PI * 2;
-      const r = 42 * (1 + track.complexity * 1.5 * Math.sin(k * u + track.phase) + track.complexity * .55 * Math.sin(k2 * u + track.phase * .63));
+    const samples = 144;
+    for (let i = 0; i <= samples; i++) {
+      const u = i / samples * Math.PI * 2;
+      const sector = Math.min(sectors - 1, Math.floor(i / samples * sectors));
+      const r = radii[sector];
       const x = 60 + r * Math.cos(u);
       const y = 32 + r * .52 * Math.sin(u);
       d += `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)} `;
     }
     return d + 'Z';
+  }
+
+  function trackBiomeLabel(track) {
+    return ['黄昏都市', '海港大桥', '霓虹夜城', '金色海岸', '红岩峡谷', '暴雨隧道', '樱花山坡', '极光冰原', '蛇形山脊', '冠军赛场'][track.biome ?? track.theme] || '风格赛道';
+  }
+
+  function trackTurnCount(track, difficulty = 1) {
+    const density = (track.density || 1) * (0.86 + (difficulty - 1) * 0.17);
+    return Math.max(5, Math.round((track.baseTurns || track.turns || 8) * density));
   }
 
   function carCard(car, i) {
@@ -139,13 +176,13 @@
     const best = state.best[bestKey];
     return `
       <button class="ar-track ${selected ? 'selected' : ''}" data-track="${i}">
-        <div class="ar-map"><svg viewBox="0 0 120 64"><path d="${trackPath(track, i)}"></path></svg></div>
+        <div class="ar-map"><svg viewBox="0 0 120 64"><path d="${trackPath(track, i, setup.difficulty)}"></path></svg></div>
         <h4>${String(i + 1).padStart(2, '0')} · ${esc(track.name)}</h4>
         <p>${esc(track.desc)}</p>
         <div class="ar-track-meta">
           <span class="ar-tag">${track.length}m/圈</span>
-          <span class="ar-tag">${track.turns} 类弯</span>
-          <span class="ar-tag">${['黄昏', '海岸', '山谷', '夜城'][track.theme] || '赛道'}</span>
+          <span class="ar-tag">约 ${trackTurnCount(track, setup.difficulty)} 个弯角</span>
+          <span class="ar-tag">${esc(trackBiomeLabel(track))}</span>
           ${best ? `<span class="ar-tag">最佳 ${fmtTime(best.time)}</span>` : ''}
         </div>
       </button>`;

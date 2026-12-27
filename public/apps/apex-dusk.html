@@ -23744,16 +23744,16 @@
   var lerp2 = MathUtils.lerp;
   var damp2 = MathUtils.damp;
   var CARS = [
-    { name: "\u7EEF\u5F71 GT", en: "CRIMSON GT", desc: "\u5747\u8861\u578B\u4E2D\u7F6E GT\uFF0C\u8D77\u6B65\u3001\u64CD\u63A7\u4E0E\u6C2E\u6C14\u8F93\u51FA\u90FD\u5BB9\u6613\u638C\u63A7\uFF0C\u9002\u5408\u7B2C\u4E00\u6B21\u5F81\u670D\u9EC4\u660F\u8D5B\u9053\u3002", color: 14231349, css: "#ff4d5e", accent2: "#ffc36b", max: 238, accel: 86, handling: 84, drift: 80, nitro: 88, wing: 1, ev: false },
-    { name: "\u94F6\u7FFC R8", en: "SILVER WING R8", desc: "\u9AD8\u8F6C\u901F\u81EA\u7136\u5438\u6C14\u98CE\u683C\uFF0C\u8F66\u8EAB\u7A33\u5B9A\u3001\u6781\u901F\u50A8\u5907\u5145\u8DB3\uFF0C\u64C5\u957F\u9AD8\u901F\u5F2F\u4E0E\u957F\u76F4\u9053\u3002", color: 13226719, css: "#9fc7ff", accent2: "#39e6ff", max: 246, accel: 82, handling: 88, drift: 76, nitro: 80, wing: 0.72, ev: false },
-    { name: "\u7130\u795E P1", en: "EMBER P1", desc: "\u6FC0\u8FDB\u7684\u6DF7\u52A8 hypercar \u8BBE\u5B9A\uFF0C\u52A0\u901F\u731B\u70C8\u3001\u6C2E\u6C14\u7206\u53D1\u5F3A\uFF0C\u9700\u8981\u66F4\u7EC6\u817B\u7684\u65B9\u5411\u63A7\u5236\u3002", color: 16738842, css: "#ff7a2f", accent2: "#ffe45e", max: 249, accel: 96, handling: 82, drift: 86, nitro: 94, wing: 1.28, ev: false },
-    { name: "\u96F7\u96BC 911", en: "THUNDER FALCON", desc: "\u540E\u7F6E\u5F15\u64CE\u5E03\u5C40\u5E26\u6765\u72EC\u7279\u7529\u5C3E\u60EF\u6027\uFF0C\u624B\u5239\u6F02\u79FB\u89D2\u5EA6\u5927\uFF0C\u662F\u8FDE\u7EED\u5F2F\u9053\u7684\u5F97\u5206\u673A\u5668\u3002", color: 16041008, css: "#ffd84d", accent2: "#ff8a3d", max: 242, accel: 84, handling: 78, drift: 96, nitro: 82, wing: 0.9, ev: false },
-    { name: "\u82CD\u7A79 E-R", en: "AZURE ELECTRIC", desc: "\u7EAF\u7535\u56DB\u9A71\u8D85\u8DD1\uFF0C\u626D\u77E9\u77AC\u95F4\u91CA\u653E\uFF0C\u8F66\u8EAB\u91CD\u5FC3\u4F4E\u3001\u5FAA\u8FF9\u6027\u5F3A\uFF0C\u6C2E\u6C14\u69FD\u56DE\u590D\u66F4\u5FEB\u3002", color: 2152168, css: "#39e6ff", accent2: "#8b5cff", max: 244, accel: 92, handling: 93, drift: 84, nitro: 90, wing: 0.82, ev: true, unlockXP: 860, price: 4200, rarity: "稀有" },
-    { name: "碧影飘移 GT", en: "JADE DRIFT GT", desc: "加长轴距与漂移取向调校，连续弯道中反打更稳定，适合五阶山道。", color: 5025616, css: "#35e0a1", accent2: "#d8ff6b", max: 239, accel: 85, handling: 86, drift: 98, nitro: 84, wing: 1.05, ev: false, unlockXP: 260, price: 1400, rarity: "稀有" },
-    { name: "极夜 V12", en: "MIDNIGHT V12", desc: "长直道极速机器，高速尾翼提供稳定下压力，但急弯需要更早刹车。", color: 1703935, css: "#8b7bff", accent2: "#39e6ff", max: 248, accel: 91, handling: 80, drift: 74, nitro: 88, wing: 1.34, ev: false, unlockXP: 620, price: 3200, rarity: "史诗" },
-    { name: "赤焰电动 R", en: "MAGMA EV-R", desc: "双电机扭矩矢量分配，出弯加速凌厉，氮气回复速度进一步提高。", color: 15158332, css: "#ff3b3b", accent2: "#ffd166", max: 246, accel: 97, handling: 92, drift: 88, nitro: 96, wing: 1.12, ev: true, unlockXP: 1150, price: 5600, rarity: "史诗" },
-    { name: "霜刃方程式", en: "FROST FORMULA", desc: "开放式车轮与极致抓地，弯道极限极高；容错低，适合高手计时赛。", color: 12582911, css: "#b8f7ff", accent2: "#5aa9ff", max: 247, accel: 94, handling: 99, drift: 82, nitro: 90, wing: 1.55, ev: false, unlockXP: 1800, price: 8800, rarity: "传说" },
-    { name: "黄昏诸神", en: "DUSK APEX ZERO", desc: "赛事中心终极车辆：极速、加速、操控与氮气全部接近极限，只有高等级车手能够驾驭。", color: 16753920, css: "#ffc36b", accent2: "#ff4d5e", max: 249, accel: 99, handling: 98, drift: 97, nitro: 99, wing: 1.62, ev: true, unlockXP: 2800, price: 14000, rarity: "神话" }
+    { name: "\u7EEF\u5F71 GT", en: "CRIMSON GT", desc: "\u5747\u8861\u578B\u4E2D\u7F6E GT\uFF0C\u8D77\u6B65\u3001\u64CD\u63A7\u4E0E\u6C2E\u6C14\u8F93\u51FA\u90FD\u5BB9\u6613\u638C\u63A7\uFF0C\u9002\u5408\u7B2C\u4E00\u6B21\u5F81\u670D\u9EC4\u660F\u8D5B\u9053\u3002", color: 14231349, css: "#ff4d5e", accent2: "#ffc36b", max: 208, accel: 64, handling: 64, drift: 62, nitro: 70, wing: 1, ev: false },
+    { name: "\u94F6\u7FFC R8", en: "SILVER WING R8", desc: "\u9AD8\u8F6C\u901F\u81EA\u7136\u5438\u6C14\u98CE\u683C\uFF0C\u8F66\u8EAB\u7A33\u5B9A\u3001\u6781\u901F\u50A8\u5907\u5145\u8DB3\uFF0C\u64C5\u957F\u9AD8\u901F\u5F2F\u4E0E\u957F\u76F4\u9053\u3002", color: 13226719, css: "#9fc7ff", accent2: "#39e6ff", max: 218, accel: 63, handling: 70, drift: 58, nitro: 66, wing: 0.72, ev: false },
+    { name: "\u7130\u795E P1", en: "EMBER P1", desc: "\u6FC0\u8FDB\u7684\u6DF7\u52A8 hypercar \u8BBE\u5B9A\uFF0C\u52A0\u901F\u731B\u70C8\u3001\u6C2E\u6C14\u7206\u53D1\u5F3A\uFF0C\u9700\u8981\u66F4\u7EC6\u817B\u7684\u65B9\u5411\u63A7\u5236\u3002", color: 16738842, css: "#ff7a2f", accent2: "#ffe45e", max: 229, accel: 80, handling: 68, drift: 72, nitro: 84, wing: 1.28, ev: false },
+    { name: "\u96F7\u96BC 911", en: "THUNDER FALCON", desc: "\u540E\u7F6E\u5F15\u64CE\u5E03\u5C40\u5E26\u6765\u72EC\u7279\u7529\u5C3E\u60EF\u6027\uFF0C\u624B\u5239\u6F02\u79FB\u89D2\u5EA6\u5927\uFF0C\u662F\u8FDE\u7EED\u5F2F\u9053\u7684\u5F97\u5206\u673A\u5668\u3002", color: 16041008, css: "#ffd84d", accent2: "#ff8a3d", max: 224, accel: 74, handling: 63, drift: 88, nitro: 72, wing: 0.9, ev: false },
+    { name: "\u82CD\u7A79 E-R", en: "AZURE ELECTRIC", desc: "\u7EAF\u7535\u56DB\u9A71\u8D85\u8DD1\uFF0C\u626D\u77E9\u77AC\u95F4\u91CA\u653E\uFF0C\u8F66\u8EAB\u91CD\u5FC3\u4F4E\u3001\u5FAA\u8FF9\u6027\u5F3A\uFF0C\u6C2E\u6C14\u69FD\u56DE\u590D\u66F4\u5FEB\u3002", color: 2152168, css: "#39e6ff", accent2: "#8b5cff", max: 236, accel: 86, handling: 82, drift: 74, nitro: 90, wing: 0.82, ev: true, unlockXP: 860, price: 4200, rarity: "稀有" },
+    { name: "碧影飘移 GT", en: "JADE DRIFT GT", desc: "加长轴距与漂移取向调校，连续弯道中反打更稳定，适合五阶山道。", color: 5025616, css: "#35e0a1", accent2: "#d8ff6b", max: 232, accel: 78, handling: 76, drift: 96, nitro: 78, wing: 1.05, ev: false, unlockXP: 260, price: 1400, rarity: "稀有" },
+    { name: "极夜 V12", en: "MIDNIGHT V12", desc: "长直道极速机器，高速尾翼提供稳定下压力，但急弯需要更早刹车。", color: 1703935, css: "#8b7bff", accent2: "#39e6ff", max: 247, accel: 88, handling: 72, drift: 66, nitro: 84, wing: 1.34, ev: false, unlockXP: 620, price: 3200, rarity: "史诗" },
+    { name: "赤焰电动 R", en: "MAGMA EV-R", desc: "双电机扭矩矢量分配，出弯加速凌厉，氮气回复速度进一步提高。", color: 15158332, css: "#ff3b3b", accent2: "#ffd166", max: 256, accel: 95, handling: 88, drift: 82, nitro: 96, wing: 1.12, ev: true, unlockXP: 1150, price: 5600, rarity: "史诗" },
+    { name: "霜刃方程式", en: "FROST FORMULA", desc: "开放式车轮与极致抓地，弯道极限极高；容错低，适合高手计时赛。", color: 12582911, css: "#b8f7ff", accent2: "#5aa9ff", max: 263, accel: 94, handling: 99, drift: 78, nitro: 92, wing: 1.55, ev: false, unlockXP: 1800, price: 8800, rarity: "传说" },
+    { name: "黄昏诸神", en: "DUSK APEX ZERO", desc: "赛事中心终极车辆：极速、加速、操控与氮气全部接近极限，只有高等级车手能够驾驭。", color: 16753920, css: "#ffc36b", accent2: "#ff4d5e", max: 278, accel: 100, handling: 100, drift: 98, nitro: 100, wing: 1.62, ev: true, unlockXP: 2800, price: 14000, rarity: "神话" }
   ];
   CARS.forEach((car, i) => {
     if (car.unlockXP === undefined) car.unlockXP = [0, 120, 320, 560, 860][i] || 0;
@@ -23761,16 +23761,16 @@
     if (!car.rarity) car.rarity = i === 0 ? "初始" : i < 3 ? "精英" : "稀有";
   });
   var RACE_TRACKS = [
-    { id: "dusk-ring", name: "黄昏外环", en: "DUSK RING", theme: 0, length: 1180, radius: 178, turns: 3, complexity: 0.10, phase: 0.2, desc: "高速右弯与缓 S 弯，适合第一次计时。" },
-    { id: "harbor-bridge", name: "海港大桥", en: "HARBOR LINK", theme: 1, length: 1320, radius: 190, turns: 4, complexity: 0.14, phase: 1.1, desc: "海面长直道接桥头重刹，超车点集中。" },
-    { id: "neon-center", name: "霓虹中心", en: "NEON DOWNTOWN", theme: 0, length: 1260, radius: 158, turns: 6, complexity: 0.18, phase: 2.0, desc: "连续直角风格弯心，考验走线与漂移。" },
-    { id: "gold-coast", name: "金色海岸", en: "GOLD COAST", theme: 1, length: 1450, radius: 205, turns: 5, complexity: 0.16, phase: 0.7, desc: "海景高速弯和左右换向节奏。" },
-    { id: "canyon-pass", name: "峡谷隘口", en: "CANYON PASS", theme: 2, length: 1540, radius: 172, turns: 8, complexity: 0.22, phase: 2.8, desc: "狭窄山道、连续发卡弯与落差。" },
-    { id: "storm-tunnel", name: "暴雨隧道", en: "STORM TUNNEL", theme: 3, length: 1380, radius: 150, turns: 7, complexity: 0.24, phase: 1.7, desc: "低能见度与密集弯墙，碰撞代价更高。" },
-    { id: "sakura-hill", name: "樱语山坡", en: "SAKURA HILL", theme: 2, length: 1620, radius: 188, turns: 9, complexity: 0.23, phase: 4.0, desc: "起伏山坡与复合 S 弯，节奏变化丰富。" },
-    { id: "aurora-ice", name: "极光冰原", en: "AURORA ICE", theme: 3, length: 1500, radius: 198, turns: 8, complexity: 0.20, phase: 5.1, desc: "大半径高速弯接紧急收油，方向感要求高。" },
-    { id: "serpent-ridge", name: "蛇形山脊", en: "SERPENT RIDGE", theme: 2, length: 1760, radius: 160, turns: 12, complexity: 0.28, phase: 3.4, desc: "十二段以上连续换向，五阶难度下极为凶险。" },
-    { id: "apex-crown", name: "诸神皇冠", en: "APEX CROWN", theme: 0, length: 1880, radius: 182, turns: 13, complexity: 0.30, phase: 0.9, desc: "最终赛道：长直道、发卡弯、高速 S 弯和隧道节奏全覆盖。" }
+    { id: "dusk-ring", name: "黄昏外环", en: "DUSK RING", theme: 0, biome: 0, length: 1240, radius: 178, turns: 5, baseTurns: 6, density: 0.86, profile: "fast", seed: 11, desc: "长直道、高速缓弯和两个标准直角弯，先练刹车点。" },
+    { id: "harbor-bridge", name: "海港大桥", en: "HARBOR LINK", theme: 1, biome: 1, length: 1360, radius: 190, turns: 6, baseTurns: 7, density: 0.92, profile: "mixed", seed: 23, desc: "海面长直道接桥头重刹直角弯，集装箱区有连续换向。" },
+    { id: "neon-center", name: "霓虹中心", en: "NEON DOWNTOWN", theme: 2, biome: 2, length: 1320, radius: 158, turns: 9, baseTurns: 11, density: 1.12, profile: "city", seed: 37, desc: "街区道路由密集直角弯和短直线组成，霓虹墙会放大速度感。" },
+    { id: "gold-coast", name: "金色海岸", en: "GOLD COAST", theme: 1, biome: 3, length: 1480, radius: 205, turns: 7, baseTurns: 8, density: 0.9, profile: "fast", seed: 41, desc: "海岸高速弯、棕榈树和突然收窄的直角回头组合。" },
+    { id: "canyon-pass", name: "红岩峡谷", en: "CANYON PASS", theme: 2, biome: 4, length: 1580, radius: 172, turns: 11, baseTurns: 13, density: 1.12, profile: "hairpin", seed: 53, desc: "红色岩壁间的连续发卡弯，刹车、贴弯和出弯油门缺一不可。" },
+    { id: "storm-tunnel", name: "暴雨隧道", en: "STORM TUNNEL", theme: 3, biome: 5, length: 1420, radius: 150, turns: 12, baseTurns: 14, density: 1.2, profile: "tech", seed: 67, desc: "低能见度隧道、密集直角弯和短 S 弯，撞墙惩罚更高。" },
+    { id: "sakura-hill", name: "樱语山坡", en: "SAKURA HILL", theme: 2, biome: 6, length: 1660, radius: 188, turns: 13, baseTurns: 15, density: 1.12, profile: "chicane", seed: 79, desc: "樱花山坡上的复合 S 弯、连续窄直角和短回头弯。" },
+    { id: "aurora-ice", name: "极光冰原", en: "AURORA ICE", theme: 3, biome: 7, length: 1540, radius: 198, turns: 11, baseTurns: 13, density: 1.08, profile: "fast", seed: 83, desc: "冰原长高速弯后突然接入直角弯，路肩和冰锥提示刹车区。" },
+    { id: "serpent-ridge", name: "蛇形山脊", en: "SERPENT RIDGE", theme: 2, biome: 8, length: 1820, radius: 160, turns: 17, baseTurns: 20, density: 1.28, profile: "hairpin", seed: 97, desc: "山脊连续回头弯与密集直角换向，五阶难度几乎没有喘息。" },
+    { id: "apex-crown", name: "诸神皇冠", en: "APEX CROWN", theme: 0, biome: 9, length: 1940, radius: 182, turns: 18, baseTurns: 22, density: 1.35, profile: "crown", seed: 101, desc: "最终赛场：长直道、重刹直角、发卡弯、连续 S 弯和冠军看台全覆盖。" }
   ];
   var raceRuntime = null;
   var CHUNK = 240;
@@ -23778,10 +23778,16 @@
   var DRIVE_LIMIT = 6.55;
   var LANES = [-3.6, 0, 3.6];
   var PALETTES = [
-    { top: 2366029, bottom: 16747100, fog: 14254699, sun: 16760952, intensity: 3.2, fogNear: 70, fogFar: 540 },
-    { top: 1522270, bottom: 16757611, fog: 13208178, sun: 16765594, intensity: 3, fogNear: 80, fogFar: 580 },
-    { top: 2107462, bottom: 16163435, fog: 12154982, sun: 16760186, intensity: 2.7, fogNear: 65, fogFar: 500 },
-    { top: 461330, bottom: 2503243, fog: 1053985, sun: 9418751, intensity: 0.55, fogNear: 35, fogFar: 230 }
+    { top: 0x241640, bottom: 0xff8a5c, fog: 0xd98a78, sun: 0xffd0a0, intensity: 3.1, fogNear: 70, fogFar: 540, ground: 0x5a4638, water: 0x2f6f8f },
+    { top: 0x0b4f8a, bottom: 0x9fd8ff, fog: 0xb9d9e8, sun: 0xfff2cc, intensity: 3.0, fogNear: 80, fogFar: 580, ground: 0x59606a, water: 0x1679a8 },
+    { top: 0x070914, bottom: 0x241038, fog: 0x161426, sun: 0x8ab4ff, intensity: 0.72, fogNear: 48, fogFar: 330, ground: 0x20242e, water: 0x102a44 },
+    { top: 0x2aa7e8, bottom: 0xffe0a3, fog: 0xf2cf9a, sun: 0xfff1b8, intensity: 3.25, fogNear: 82, fogFar: 600, ground: 0xc9a86a, water: 0x18c7d4 },
+    { top: 0x3a1e2e, bottom: 0xff9a66, fog: 0xd4775e, sun: 0xffd2a1, intensity: 2.75, fogNear: 62, fogFar: 500, ground: 0x8a4a36, water: 0x2b7c86 },
+    { top: 0x071018, bottom: 0x263746, fog: 0x263746, sun: 0x9fb7c8, intensity: 0.62, fogNear: 30, fogFar: 215, ground: 0x252b31, water: 0x17384a },
+    { top: 0x3a5d9e, bottom: 0xffd6e7, fog: 0xf1c4d4, sun: 0xfff0f5, intensity: 2.65, fogNear: 62, fogFar: 480, ground: 0x536b43, water: 0x7fb7d9 },
+    { top: 0x0b2a52, bottom: 0xbdf0ff, fog: 0xc9efff, sun: 0xf4fdff, intensity: 2.35, fogNear: 55, fogFar: 430, ground: 0xddeaf2, water: 0x77d7ee },
+    { top: 0x1b2430, bottom: 0x9fb6c9, fog: 0x71808c, sun: 0xffe0b0, intensity: 2.25, fogNear: 50, fogFar: 430, ground: 0x39413b, water: 0x244b5a },
+    { top: 0x160d2e, bottom: 0xff7a45, fog: 0x6b3550, sun: 0xffe2a8, intensity: 2.85, fogNear: 62, fogFar: 500, ground: 0x34303a, water: 0x274b66 }
   ];
   var renderer;
   var composer;
@@ -24104,14 +24110,107 @@
   }
   var PATH_STEP = 4;
   var path = [{ s: 0, x: 0, z: 0, h: 0 }];
-  function curvatureAt(s) {
-    if (raceRuntime && raceRuntime.track) {
-      const p = raceCurveParams();
-      return p.a1 * Math.sin(s * p.f1 + p.phase)
-        + p.a2 * Math.sin(s * p.f2 + p.phase * 1.7)
-        + p.a3 * Math.sin(s * p.f3 + 0.6);
+  var trackLayout = null;
+  function smoothStep01(t) { t = clamp2(t, 0, 1); return t * t * (3 - 2 * t); }
+  function buildTrackLayout(track, difficulty) {
+    const length = Math.round(track.length || 1400);
+    const diff = clamp2(Number(difficulty) || 1, 1, 5);
+    const rng = mulberry32((track.seed || 1) * 100003 + diff * 9176 + 19);
+    const profile = track.profile || "mixed";
+    const density = (track.density || 1) * (0.86 + (diff - 1) * 0.17);
+    const target = Math.max(5, Math.round((track.baseTurns || track.turns || 8) * density));
+    const corners = [];
+    const endLimit = length - 96;
+    let s = 72;
+    let lastDir = rng() < 0.5 ? -1 : 1;
+    for (let i = 0; i < target + 12 && s < endLimit - 30; i++) {
+      const wRight = 0.25 + (diff - 1) * 0.035 + (profile === "city" ? 0.18 : profile === "crown" ? 0.08 : 0);
+      const wHair = 0.08 + (diff - 1) * 0.045 + (profile === "hairpin" ? 0.24 : profile === "tech" ? 0.1 : 0);
+      const wFast = Math.max(0.1, 0.34 - (diff - 1) * 0.035 + (profile === "fast" ? 0.22 : 0));
+      const wChicane = 0.12 + (profile === "tech" ? 0.18 : profile === "chicane" ? 0.16 : 0);
+      const totalW = wRight + wHair + wFast + wChicane;
+      const roll = rng() * totalW;
+      let type = "right";
+      if (roll >= wRight && roll < wRight + wHair) type = "hairpin";
+      else if (roll >= wRight + wHair && roll < wRight + wHair + wFast) type = "fast";
+      else if (roll >= wRight + wHair + wFast) type = "chicane";
+
+      let angle, radius;
+      if (type === "right") {
+        angle = Math.PI / 2 * (0.86 + rng() * 0.28);
+        radius = Math.max(14, 25 - rng() * 5 - (diff - 1) * 1.65) * (profile === "city" ? 0.92 : 1);
+      } else if (type === "hairpin") {
+        angle = Math.PI * (0.8 + rng() * 0.28);
+        radius = Math.max(8.5, 15 - rng() * 3 - (diff - 1) * 0.9);
+      } else if (type === "fast") {
+        angle = 0.3 + rng() * 0.42;
+        radius = 42 + rng() * 30 - (diff - 1) * 2.1;
+      } else {
+        angle = 0.48 + rng() * 0.24;
+        radius = Math.max(12, 20 + rng() * 7 - (diff - 1) * 0.8);
+      }
+      const ramp = clamp2(radius * 0.42, 4.5, 11);
+      const hold = Math.max(3.5, angle * radius - ramp);
+      const total = hold + ramp * 2;
+      let dir = rng() < (type === "hairpin" ? 0.72 : 0.58) ? -lastDir : lastDir;
+      lastDir = dir;
+      if (s + total > endLimit) break;
+      corners.push({ start: s, ramp, hold, total, curve: dir / radius, type });
+
+      if (type === "chicane") {
+        const gap = 8 + rng() * 10;
+        const angle2 = angle * (0.82 + rng() * 0.3);
+        const radius2 = Math.max(12, radius * (0.92 + rng() * 0.16));
+        const ramp2 = clamp2(radius2 * 0.42, 4.5, 10);
+        const hold2 = Math.max(3.5, angle2 * radius2 - ramp2);
+        const total2 = hold2 + ramp2 * 2;
+        if (s + total + gap + total2 < endLimit) {
+          corners.push({ start: s + total + gap, ramp: ramp2, hold: hold2, total: total2, curve: -dir / radius2, type: "chicane" });
+          s += total + gap + total2;
+        } else {
+          s += total;
+        }
+      } else {
+        s += total;
+      }
+      const gapBase = type === "fast" ? 92 + rng() * 105 : 55 + rng() * 78;
+      const gapScale = clamp2(1.12 - (diff - 1) * 0.115, 0.58, 1.12);
+      s += gapBase * gapScale;
     }
-    return 145e-5 * Math.sin(s * 105e-5) + 72e-5 * Math.sin(s * 265e-5 + 1.7) + 28e-5 * Math.sin(s * 51e-4);
+
+    const step = 2;
+    const values = new Float32Array(Math.ceil(length / step) + 2);
+    for (const c of corners) {
+      const i0 = Math.max(0, Math.floor(c.start / step));
+      const i1 = Math.min(values.length - 1, Math.ceil((c.start + c.total) / step));
+      for (let i = i0; i <= i1; i++) {
+        const u = i * step - c.start;
+        let w = 1;
+        if (u < c.ramp) w = smoothStep01(u / c.ramp);
+        else if (u > c.ramp + c.hold) w = 1 - smoothStep01((u - c.ramp - c.hold) / c.ramp);
+        values[i] += c.curve * clamp2(w, 0, 1);
+      }
+    }
+    return { length, step, values, corners };
+  }
+  function resetTrackPath() {
+    trackLayout = raceRuntime && raceRuntime.track
+      ? buildTrackLayout(raceRuntime.track, raceRuntime.difficulty)
+      : null;
+    path = [{ s: 0, x: 0, z: 0, h: 0 }];
+    ensurePath(5200);
+  }
+  function curvatureAt(rawS) {
+    if (!trackLayout) {
+      const s = Number(rawS) || 0;
+      return 145e-5 * Math.sin(s * 105e-5) + 72e-5 * Math.sin(s * 265e-5 + 1.7) + 28e-5 * Math.sin(s * 51e-4);
+    }
+    const L = trackLayout.length;
+    let s = ((Number(rawS) || 0) % L + L) % L;
+    const f = s / trackLayout.step;
+    const i = Math.min(trackLayout.values.length - 2, Math.floor(f));
+    const t = f - i;
+    return lerp2(trackLayout.values[i], trackLayout.values[i + 1], t);
   }
   function ensurePath(targetS) {
     let p = path[path.length - 1];
@@ -24120,46 +24219,6 @@
       p = { s: p.s + PATH_STEP, x: p.x + Math.sin(h) * PATH_STEP, z: p.z - Math.cos(h) * PATH_STEP, h };
       path.push(p);
     }
-  }
-  function raceCurveParams() {
-    const track = raceRuntime.track;
-    const difficulty = clamp2(Number(raceRuntime.difficulty) || 1, 1, 5);
-    const pressure = 1 + (difficulty - 1) * 0.24;
-    return {
-      length: track.length,
-      turns: Math.max(3, Math.round(track.turns + (difficulty - 1) * 1.35)),
-      phase: track.phase || 0,
-      f1: (0.00072 + track.complexity * 0.0021) * pressure,
-      f2: (0.00175 + track.turns * 0.00011) * pressure,
-      f3: (0.0031 + track.complexity * 0.0042) * pressure,
-      a1: 0.00092 + track.complexity * 0.00115,
-      a2: 0.00042 + track.turns * 0.000045,
-      a3: 0.00016 + (difficulty - 1) * 0.000055
-    };
-  }
-  function closedRacePathAt(rawS) {
-    const p = raceCurveParams();
-    const s = ((rawS % p.length) + p.length) % p.length;
-    const u = s / p.length * Math.PI * 2;
-    const k = p.turns;
-    const k2 = p.turns * 2 + 1;
-    const a1 = p.amplitude;
-    const a2 = p.amplitude * 0.42;
-    const r = p.radius * (1 + a1 * Math.sin(k * u + p.phase) + a2 * Math.sin(k2 * u + p.phase * 0.63));
-    const dr = p.radius * (
-      a1 * k * Math.cos(k * u + p.phase) +
-      a2 * k2 * Math.cos(k2 * u + p.phase * 0.63)
-    );
-    const cu = Math.cos(u), su = Math.sin(u);
-    const x = r * cu;
-    const z = r * su;
-    const dxdu = dr * cu - r * su;
-    const dzdu = dr * su + r * cu;
-    const scale = Math.PI * 2 / p.length;
-    const tx = dxdu * scale;
-    const tz = dzdu * scale;
-    const h = Math.atan2(tx, -tz);
-    return { x, z, h, tx, tz, rx: Math.cos(h), rz: Math.sin(h), closed: true, length: p.length };
   }
   function pathAt(s) {
     s = Math.max(0, s);
@@ -24276,7 +24335,8 @@
   }
   function createChunk(index) {
     const s0 = index * CHUNK, s1 = s0 + CHUNK;
-    const rng = mulberry32(index * 9173 + 31);
+    const trackSeed = raceRuntime && raceRuntime.track ? (raceRuntime.track.seed || 1) : 1;
+    const rng = mulberry32(trackSeed * 100003 + index * 9173 + 31);
     const group = new Group();
     const uniqueGeos = [];
     worldGroup.add(group);
@@ -24314,10 +24374,11 @@
     dashes.instanceMatrix.needsUpdate = true;
     group.add(dashes);
     const theme = themeAt((s0 + s1) / 2);
-    if (theme === 0) buildCity(group, s0, s1, rng);
-    if (theme === 1) buildBridge(group, s0, s1, rng);
-    if (theme === 2) buildMountain(group, s0, s1, rng);
-    if (theme === 3) buildTunnel(group, s0, s1, rng, uniqueGeos);
+    if (theme === 0 || theme === 2 || theme === 9) buildCity(group, s0, s1, rng);
+    if (theme === 1 || theme === 3) buildBridge(group, s0, s1);
+    if (theme === 4 || theme === 6 || theme === 7 || theme === 8) buildMountain(group, s0, s1, rng);
+    if (theme === 5) buildTunnel(group, s0, s1, rng, uniqueGeos);
+    buildTrackSignature(group, s0, s1, rng, theme);
     chunks.set(index, { group, uniqueGeos });
   }
   function buildCity(group, s0, s1, rng) {
@@ -24427,6 +24488,146 @@
       top.scale.set(2.2, 0.08, 0.35);
       placeOnRoad(top, s, 0, 7.05);
       group.add(top);
+    }
+  }
+function signatureMaterials() {
+    if (MAT.sig) return MAT.sig;
+    MAT.sig = {
+      red: new MeshStandardMaterial({ color: 0xff3344, roughness: 0.42, metalness: 0.28 }),
+      white: new MeshStandardMaterial({ color: 0xf4f7ff, roughness: 0.5, metalness: 0.18 }),
+      gold: new MeshStandardMaterial({ color: 0xffc857, emissive: 0x5a3200, emissiveIntensity: 0.45, roughness: 0.35, metalness: 0.55 }),
+      cyan: new MeshBasicMaterial({ color: 0x35e8ff }),
+      pink: new MeshStandardMaterial({ color: 0xff7ab8, emissive: 0x401020, emissiveIntensity: 0.35, roughness: 0.72 }),
+      trunk: new MeshStandardMaterial({ color: 0x7a4a2b, roughness: 0.9 }),
+      palm: new MeshStandardMaterial({ color: 0x2fae62, roughness: 0.82 }),
+      rock: new MeshStandardMaterial({ color: 0xa95038, roughness: 0.96 }),
+      rockDark: new MeshStandardMaterial({ color: 0x34313a, roughness: 1 }),
+      ice: new MeshStandardMaterial({ color: 0x9feaff, emissive: 0x174b66, emissiveIntensity: 0.35, roughness: 0.28, metalness: 0.12 }),
+      container: [0xd95745, 0x3977d6, 0x2fae84, 0xe0a93f].map(c => new MeshStandardMaterial({ color: c, roughness: 0.62, metalness: 0.28 }))
+    };
+    return MAT.sig;
+  }
+  function sigBox(group, w, h, d, mat, s, off, y) {
+    const m = new Mesh(GEO.box, mat);
+    m.scale.set(w, h, d);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    placeOnRoad(m, s, off, y);
+    group.add(m);
+    return m;
+  }
+  function sigCone(group, r, h, mat, s, off, y) {
+    const m = new Mesh(GEO.cone, mat);
+    m.scale.set(r, h, r);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    placeOnRoad(m, s, off, y);
+    group.add(m);
+    return m;
+  }
+  function buildCornerMarkers(group, s0, s1, M) {
+    if (!trackLayout || !Array.isArray(trackLayout.corners)) return;
+    for (const c of trackLayout.corners) {
+      if (c.start < s0 - 12 || c.start > s1 + 12) continue;
+      const outside = c.curve >= 0 ? -1 : 1;
+      const off = outside * (ROAD_HALF + 0.85);
+      sigBox(group, 0.24, 1.15, 0.24, M.white, c.start, off, 0.58);
+      sigBox(group, 1.18, 0.56, 0.08, c.type === "hairpin" ? M.red : M.gold, c.start + 1.5, off, 1.38);
+      if (c.type === "hairpin") sigBox(group, 1.35, 0.16, 0.1, M.white, c.start + 1.5, off, 1.72);
+    }
+  }
+  function buildTrackSignature(group, s0, s1, rng, biome) {
+    const M = signatureMaterials();
+    buildCornerMarkers(group, s0, s1, M);
+    const mid = s0 + CHUNK * 0.5;
+    if (biome === 0) {
+      if (Math.floor(s0 / CHUNK) % 2 === 0) {
+        for (const side of [-1, 1]) sigBox(group, 0.42, 8.2, 0.42, M.red, mid, side * 9.7, 4.1);
+        sigBox(group, 20.2, 0.48, 0.5, M.gold, mid, 0, 8.25);
+        sigBox(group, 5.8, 1.25, 0.12, M.cyan, mid, 0, 7.55);
+      }
+    } else if (biome === 1) {
+      for (let i = 0; i < 4; i++) {
+        const side = rng() < 0.5 ? -1 : 1;
+        const s = s0 + 25 + rng() * (CHUNK - 50);
+        const off = side * (12 + rng() * 18);
+        const h = 2.4 + rng() * 0.8;
+        sigBox(group, 2.5, h, 6.1, M.container[(rng() * M.container.length) | 0], s, off, h / 2);
+        if (rng() < 0.42) sigBox(group, 2.5, h, 6.1, M.container[(rng() * M.container.length) | 0], s + 1, off, h * 1.5);
+      }
+    } else if (biome === 2) {
+      for (let i = 0; i < 7; i++) {
+        const side = rng() < 0.5 ? -1 : 1;
+        const h = 8 + rng() * 24;
+        const s = s0 + rng() * CHUNK;
+        sigBox(group, 0.22, h, 0.22, rng() < 0.5 ? M.cyan : M.pink, s, side * (9.2 + rng() * 8), h / 2);
+      }
+    } else if (biome === 3) {
+      for (let i = 0; i < 5; i++) {
+        const side = rng() < 0.5 ? -1 : 1;
+        const s = s0 + 18 + rng() * (CHUNK - 36);
+        const off = side * (9.5 + rng() * 13);
+        sigCone(group, 0.22, 3.8, M.trunk, s, off, 1.9);
+        sigCone(group, 1.45, 2.8, M.palm, s, off, 3.7);
+        sigCone(group, 1.05, 2.1, M.palm, s + 0.4, off, 4.5);
+      }
+    } else if (biome === 4) {
+      for (let i = 0; i < 7; i++) {
+        const side = rng() < 0.5 ? -1 : 1;
+        const h = 12 + rng() * 34;
+        sigCone(group, 8 + rng() * 16, h, M.rock, s0 + rng() * CHUNK, side * (24 + rng() * 55), h / 2 - 3);
+      }
+      if (Math.floor(s0 / CHUNK) % 3 === 1) {
+        const s = mid;
+        for (const side of [-1, 1]) sigBox(group, 4.5, 15, 5, M.rock, s, side * 15, 4.5);
+        sigBox(group, 35, 4.2, 5.4, M.rock, s, 0, 13.2);
+      }
+    } else if (biome === 5) {
+      if (Math.floor(s0 / CHUNK) % 2 === 0) {
+        for (const side of [-1, 1]) sigBox(group, 0.36, 5.8, 0.36, M.red, mid, side * 8.8, 2.9);
+        sigBox(group, 18, 0.34, 0.34, M.red, mid, 0, 5.7);
+        for (let x = -6; x <= 6; x += 3) sigBox(group, 1.1, 0.16, 0.18, M.cyan, mid, x, 5.45);
+      }
+    } else if (biome === 6) {
+      for (let i = 0; i < 8; i++) {
+        const side = rng() < 0.5 ? -1 : 1;
+        const h = 2.4 + rng() * 2.2;
+        sigCone(group, 0.16, h, M.trunk, s0 + rng() * CHUNK, side * (10 + rng() * 18), h / 2);
+        sigCone(group, 1.5 + rng(), 2.6 + rng(), M.pink, s0 + rng() * CHUNK, side * (10 + rng() * 18), h + 0.8);
+      }
+      for (let s = Math.ceil(s0 / 240) * 240; s < s1; s += 240) {
+        for (const side of [-1, 1]) sigBox(group, 0.42, 7.2, 0.42, M.red, s, side * 8.7, 3.6);
+        sigBox(group, 18.2, 0.48, 0.5, M.red, s, 0, 7.1);
+        sigBox(group, 15.4, 0.34, 0.42, M.red, s, 0, 5.9);
+      }
+    } else if (biome === 7) {
+      for (let i = 0; i < 12; i++) {
+        const side = rng() < 0.5 ? -1 : 1;
+        const h = 2.5 + rng() * 8;
+        sigCone(group, 0.7 + rng() * 1.8, h, M.ice, s0 + rng() * CHUNK, side * (10 + rng() * 34), h / 2 - 0.4);
+      }
+    } else if (biome === 8) {
+      for (let i = 0; i < 8; i++) {
+        const side = rng() < 0.5 ? -1 : 1;
+        const h = 10 + rng() * 32;
+        sigCone(group, 8 + rng() * 18, h, M.rockDark, s0 + rng() * CHUNK, side * (17 + rng() * 42), h / 2 - 4);
+      }
+      for (let s = s0 + 12; s < s1; s += 24) {
+        const side = Math.floor(s / 24) % 2 ? 1 : -1;
+        sigBox(group, 0.22, 0.9, 0.22, Math.floor(s / 24) % 2 ? M.red : M.white, s, side * 7.9, 0.45);
+      }
+    } else if (biome === 9) {
+      for (const side of [-1, 1]) {
+        for (let row = 0; row < 3; row++) {
+          sigBox(group, 3.2, 1.1 + row * 0.7, CHUNK * 0.72, row === 1 ? M.red : M.white, mid, side * (13 + row * 3.1), 0.55 + row * 0.55);
+        }
+        sigBox(group, 0.35, 15, 0.35, M.gold, s0 + 35, side * 10.5, 7.5);
+        sigBox(group, 3.4, 0.28, 0.28, M.cyan, s0 + 35, side * 9.2, 14.6);
+      }
+      if (Math.floor(s0 / CHUNK) % 2 === 0) {
+        sigBox(group, 21, 0.7, 0.7, M.gold, mid, 0, 9.2);
+        sigBox(group, 7.5, 1.5, 0.14, M.cyan, mid, 0, 8.25);
+      }
     }
   }
   function getCarMaterials(index) {
@@ -24631,6 +24832,8 @@
   function startGame(carIndex) {
     if (Number.isInteger(carIndex)) selectedIndex = clamp2(carIndex, 0, CARS.length - 1);
     clearGameWorld();
+    applyTrackLook();
+    resetTrackPath();
     worldGroup.visible = true;
     showGroup.visible = false;
     if (!raceRuntime) ensurePath(4e3);
@@ -24652,8 +24855,11 @@
       grounded: true,
       speed: 0,
       maxSpeed: cfg.max / 3.6,
-      accel: 17 + cfg.accel * 0.13,
-      handling: 0.72 + cfg.handling * 35e-4,
+      accel: 10 + cfg.accel * 0.22,
+      handling: 0.58 + cfg.handling * 0.0058,
+      nitroCap: 1.08 + cfg.nitro * 0.0014,
+      cornerGrip: 42 + cfg.handling * 0.48,
+      cornerStress: 0,
       nitro: 100,
       nitroActive: false,
       boostTime: 0,
@@ -24850,7 +25056,10 @@
           const lookAhead = game.s + game.speed * 0.18;
           const rubber = clamp2((lookAhead - a.s) / 180, -1, 1);
           const diffBoost = (rr.difficulty - 3) * 0.55;
-          a.speed = clamp2(a.baseSpeed * a.skill + diffBoost + rubber * 3.4, 30, game.maxSpeed * 0.96);
+          let aiTarget = a.baseSpeed * a.skill + diffBoost + rubber * 3.4;
+          const aiCurve = Math.abs(curvatureAt(a.s + clamp2(a.speed * 0.45, 10, 34)));
+          const aiCornerLimit = aiCurve > 1e-5 ? Math.sqrt((34 + rr.difficulty * 7) / aiCurve) : 999;
+          a.speed = clamp2(aiTarget, 24, Math.min(game.maxSpeed * 0.98, aiCornerLimit));
           if (a.s > game.s + rr.track.length * rr.laps) a.s = game.s + rr.track.length * rr.laps;
           if (a.s > game.s) ahead++;
         }
@@ -24889,6 +25098,7 @@
   }
   function exitToMenu() {
     raceRuntime = null;
+    applyTrackLook();
     clearGameWorld();
     worldGroup.visible = false;
     showGroup.visible = true;
@@ -24932,22 +25142,38 @@
     const steer = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
     const handbrake = keys.ShiftLeft || keys.ShiftRight;
     const nitroHeld = keys.Space;
-    const speedNorm = clamp2(g2.speed / g2.maxSpeed, 0, 1);
-    if (throttle) g2.speed += g2.accel * (1 - speedNorm * 0.82) * dt;
-    else g2.speed = Math.max(0, g2.speed - 7.5 * dt);
-    if (brake) g2.speed = Math.max(0, g2.speed - (g2.speed > 1 ? 34 : 13) * dt);
     g2.boostTime = Math.max(0, g2.boostTime - dt);
-    if (g2.boostTime > 0) g2.speed += 10.5 * dt;
-    g2.nitroActive = false;
-    if (nitroHeld && g2.nitro > 1 && g2.speed > 4) {
-      g2.nitro = Math.max(0, g2.nitro - (cfg.nitro > 90 ? 24 : 29) * dt);
-      g2.speed += (9.5 + cfg.nitro * 0.075) * dt * (1 - speedNorm * 0.55);
-      g2.nitroActive = true;
+    g2.nitroActive = !!(nitroHeld && g2.nitro > 1 && g2.speed > 3);
+    let speedCap = g2.maxSpeed;
+    if (g2.nitroActive) speedCap *= g2.nitroCap;
+    if (g2.boostTime > 0) speedCap *= 1.08;
+    if (throttle) g2.speed += g2.accel * (1 - 0.52 * g2.speed / speedCap) * dt;
+    else g2.speed = Math.max(0, g2.speed - 7.5 * dt);
+    if (brake) g2.speed = Math.max(0, g2.speed - (g2.speed > 1 ? 38 : 13) * dt);
+    if (g2.boostTime > 0) g2.speed += 7.5 * dt;
+    if (g2.nitroActive) {
+      g2.nitro = Math.max(0, g2.nitro - (cfg.nitro > 90 ? 21 : 25) * dt);
+      g2.speed += (4.5 + cfg.nitro * 0.075) * dt;
       if (Math.random() < 0.7) spawnFlameParticle();
     } else {
       g2.nitro = Math.min(100, g2.nitro + (g2.drifting ? 8.5 : 3.2) * dt);
     }
-    g2.speed = Math.min(g2.speed, 249 / 3.6);
+    g2.speed = clamp2(g2.speed, 0, speedCap);
+    const speedNorm = clamp2(g2.speed / g2.maxSpeed, 0, 1);
+    const lookAheadCurve = Math.abs(curvatureAt(g2.s + clamp2(g2.speed * 0.55, 10, 48)));
+    const cornerLimit = lookAheadCurve > 1e-5 ? Math.sqrt(g2.cornerGrip / lookAheadCurve) : 999;
+    g2.cornerStress = g2.speed > cornerLimit
+      ? clamp2((g2.speed - cornerLimit) / Math.max(8, cornerLimit * 0.35), 0, 1)
+      : 0;
+    if (g2.cornerStress > 0) {
+      g2.speed = Math.max(0, g2.speed - (8 + g2.cornerStress * 25) * dt);
+      const bend = curvatureAt(g2.s + 8) || 1;
+      g2.vx -= Math.sign(bend) * g2.cornerStress * (4.5 + g2.speed * 0.16) * dt;
+      if (g2.cornerStress > 0.62 && Math.abs(g2.vx) > 4.2 && g2.crashCd <= 0) {
+        crashImpact(0.32);
+        g2.crashCd = 0.42;
+      }
+    }
     const drifting = handbrake && g2.speed > 13 && Math.abs(steer) > 0.18;
     g2.drifting = drifting;
     const targetVx = steer * (6.2 + speedNorm * 4.8) * g2.handling + (drifting ? steer * 3.2 : 0);
@@ -25269,10 +25495,19 @@
     camera.fov = damp2(camera.fov, targetFov, 5, dt);
     camera.updateProjectionMatrix();
   }
+  function applyTrackLook() {
+    const biome = raceRuntime && raceRuntime.track ? (raceRuntime.track.biome ?? raceRuntime.track.theme ?? 0) : 0;
+    const roads = [0xffffff, 0xdfe8ef, 0x9aa4b8, 0xfff2dd, 0xe8d2c4, 0x8794a3, 0xf1d7df, 0xd8eef8, 0xc8cdd2, 0xffe4c4];
+    const barriers = [0xb7434d, 0x71808c, 0x26364f, 0xf0d79a, 0x7a3d31, 0x53616d, 0xd66f9d, 0x79c9df, 0xc8413e, 0xd6a84f];
+    MAT.road.color.setHex(roads[biome] || 0xffffff);
+    MAT.barrier.color.setHex(barriers[biome] || 0x8b949e);
+    MAT.lineYellow.color.setHex(biome === 7 ? 0x7fd8ff : 0xffc857);
+    MAT.lineWhite.color.setHex(biome === 2 || biome === 9 ? 0xdff8ff : 0xf4f1e8);
+  }
   function updateEnvironment(dt) {
     const g2 = game;
     const theme = themeAt(g2.s);
-    const pal = PALETTES[theme];
+    const pal = PALETTES[theme] || PALETTES[0];
     const k = 1 - Math.exp(-1.8 * dt);
     sky.material.uniforms.topColor.value.lerp(new Color(pal.top), k);
     sky.material.uniforms.bottomColor.value.lerp(new Color(pal.bottom), k);
@@ -25281,28 +25516,26 @@
     scene.fog.far = damp2(scene.fog.far, pal.fogFar, 2, dt);
     sun.color.lerp(new Color(pal.sun), k);
     sun.intensity = damp2(sun.intensity, pal.intensity, 2.5, dt);
+    ground.material.color.lerp(new Color(pal.ground), k);
+    water.material.color.lerp(new Color(pal.water), k);
     const p = g2.car.position;
     sky.position.copy(camera.position);
     const sunDisk = scene.getObjectByName("sunDisk");
     if (sunDisk) {
-      if (theme === 3) {
-        sunDisk.visible = false;
-      } else {
-        sunDisk.visible = true;
-        sunDisk.position.copy(camera.position).add(new Vector3(-360, 150, -620));
-      }
+      sunDisk.visible = theme !== 2 && theme !== 5;
+      if (sunDisk.visible) sunDisk.position.copy(camera.position).add(new Vector3(-360, 150, -620));
     }
     sun.position.set(p.x - 55, 68, p.z + 42);
     sunTarget.position.copy(p);
     ground.position.set(p.x, -0.12, p.z);
     water.position.set(p.x, -3.4, p.z);
-    water.visible = theme === 1 || theme === 2;
+    water.visible = theme === 1 || theme === 3 || theme === 7;
   }
   function updateHUD() {
     const g2 = game;
     const kmh = Math.round(g2.speed * 3.6);
     ui.speed.textContent = kmh;
-    ui.dial.style.setProperty("--p", clamp2(kmh / 250 * 100, 0, 100));
+    ui.dial.style.setProperty("--p", clamp2(kmh / (g2.maxSpeed * 3.6 * g2.nitroCap * 1.04) * 100, 0, 100));
     ui.nitroFill.style.width = `${g2.nitro}%`;
     ui.nitroPct.textContent = `${Math.round(g2.nitro)}%`;
     ui.time.textContent = formatTime(g2.time);
@@ -25543,6 +25776,7 @@
     cars: CARS,
     tracks: RACE_TRACKS,
     start(carIndex, config) {
+      if (!config) raceRuntime = null;
       if (config && config.track) {
         raceRuntime = {
           track: config.track,

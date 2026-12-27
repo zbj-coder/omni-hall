@@ -166,8 +166,8 @@ async function pureTests() {
     assert.ok(home.includes('14 岁写下第一行代码'));
     assert.ok(home.includes('两年'));
     assert.ok(home.includes('id="creator-story"'));
-    assert.ok(home.includes('/home-v35.css?v=3.5.0'));
-    assert.ok(home.includes('/home-v35.js?v=3.5.0'));
+    assert.ok(home.includes('/home-v35.css?v=3.6.0'));
+    assert.ok(home.includes('/home-v35.js?v=3.6.0'));
     assert.ok(homeJs.includes('sectionDock'));
     assert.ok(homeCss.includes('.creator-story'));
   });
@@ -224,7 +224,7 @@ async function httpTests() {
   await test('v3.1 健康检查包含 FPS 房间状态', async () => {
     const h = await api('/api/health');
     assert.strictEqual(h.status, 200);
-    assert.strictEqual(h.data.version, '3.5.0');
+    assert.strictEqual(h.data.version, '3.6.0');
     assert.ok(h.data.fps);
   });
 
