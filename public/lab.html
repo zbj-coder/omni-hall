@@ -39,19 +39,10 @@
           <div class="reagent-grid" id="advancedReagents"></div>
         </div>
         <div class="rack-group">
-          <h3>可拖拽器材</h3>
-          <div class="phys-tools apparatus-tools" id="apparatusTray">
-            <button draggable="true" data-app="试管">试管</button>
-            <button draggable="true" data-app="锥形瓶">锥形瓶</button>
-            <button draggable="true" data-app="量筒">量筒</button>
-            <button draggable="true" data-app="胶头滴管">滴管</button>
-            <button draggable="true" data-app="漏斗">漏斗</button>
-            <button draggable="true" data-app="玻璃棒">玻璃棒</button>
-            <button draggable="true" data-app="酒精灯">酒精灯</button>
-            <button draggable="true" data-app="铁架台">铁架台</button>
-            <button draggable="true" data-app="集气瓶">集气瓶</button>
-            <button draggable="true" data-app="导管">导管</button>
-          </div>
+          <h3>器材架 <small id="apparatusCount"></small></h3>
+          <input class="chem-search" id="apparatusSearch" placeholder="搜索器材，如 试管 / 冷凝管 / 托盘天平">
+          <div class="apparatus-category" id="apparatusCategories"></div>
+          <div class="phys-tools apparatus-tools apparatus-grid" id="apparatusTray"></div>
         </div>
         <div class="preset-box">
           <h3>教案预设</h3>
@@ -72,6 +63,8 @@
 
       <div class="lab-stage chem-stage" id="chemDropZone">
         <div class="apparatus-layer" id="apparatusLayer"></div>
+        <div class="gas-bag" id="gasBag" aria-hidden="true"><i></i><b>集气气囊</b><span id="gasBagLabel">气体</span></div>
+        <div class="pour-stream" id="pourStream"></div>
         <div class="drop-hint" id="dropHint">可把左侧试剂拖到烧杯，也可把器材拖到实验台；器材可自由移动。</div>
         <div class="chem-readout">
           <div><span>温度</span><b id="chemTemp">24.0°C</b></div>

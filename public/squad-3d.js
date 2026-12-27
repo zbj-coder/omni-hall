@@ -32,13 +32,60 @@
     return `${MODEL_BASE}${encodeURIComponent(name)}.glb`;
   }
 
-  function loadGLB(url, cache) {
+  function loadGLB(url, cache, attempts = 2) {
     if (cache.has(url)) return cache.get(url);
-    const promise = new Promise((resolve, reject) => {
-      new THREE.GLTFLoader().load(url, (gltf) => resolve(gltf.scene), undefined, reject);
+    const loadOnce = () => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`模型加载超时: ${url}`)), 12000);
+      new THREE.GLTFLoader().load(
+        url,
+        (gltf) => { clearTimeout(timer); resolve(gltf.scene); },
+        undefined,
+        (err) => { clearTimeout(timer); reject(err); }
+      );
     });
+    const promise = (async () => {
+      let lastError;
+      for (let i = 0; i < attempts; i++) {
+        try {
+          return await loadOnce();
+        } catch (error) {
+          lastError = error;
+          if (i < attempts - 1) await new Promise(r => setTimeout(r, 450 * (i + 1)));
+        }
+      }
+      throw lastError;
+    })();
     cache.set(url, promise);
+    promise.catch(() => { if (cache.get(url) === promise) cache.delete(url); });
     return promise;
+  }
+
+  const performanceState = {
+    frameEma: 16.7,
+    lastQualityCheck: 0,
+    pixelRatio: Math.min(window.devicePixelRatio || 1, 1.75),
+    lowQuality: false
+  };
+
+  function updateAdaptiveQuality(dt) {
+    if (!renderer) return;
+    const ms = Math.min(100, dt * 1000);
+    performanceState.frameEma = performanceState.frameEma * .94 + ms * .06;
+    const now = performance.now();
+    if (now - performanceState.lastQualityCheck < 2200) return;
+    performanceState.lastQualityCheck = now;
+    const maxRatio = Math.min(window.devicePixelRatio || 1, performanceState.lowQuality ? 1.15 : 1.75);
+    let next = performanceState.pixelRatio;
+    if (performanceState.frameEma > 27 && performanceState.pixelRatio > .85) {
+      performanceState.lowQuality = true;
+      next = Math.max(.85, performanceState.pixelRatio * .82);
+    } else if (performanceState.frameEma < 18 && performanceState.pixelRatio < maxRatio) {
+      next = Math.min(maxRatio, performanceState.pixelRatio * 1.06);
+    }
+    if (Math.abs(next - performanceState.pixelRatio) > .03) {
+      performanceState.pixelRatio = next;
+      renderer.setPixelRatio(next);
+    }
   }
 
   function prepareWeaponModel(source, targetLength) {
@@ -337,8 +384,8 @@
   function init(canvas, options) {
     currentOptions = options;
     if (!renderer) {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: window.devicePixelRatio < 2, alpha: false, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(performanceState.pixelRatio);
       renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.08;
@@ -484,6 +531,7 @@
   function render(game, options) {
     if (!renderer || !game || !options) return;
     const { canvas, dt = .016, ads = false, skinColor = '#55d7ff', fov = 70, showTracers = true, mapBlocks, W = 1000, H = 620 } = options;
+    updateAdaptiveQuality(dt);
     resize(canvas);
 
     if (currentMapIndex === -1 || currentMapIndex !== options.mapIndex) {
@@ -593,6 +641,14 @@
     },
     addShake(amount = .2) {
       shakeValue = Math.min(.7, shakeValue + amount);
+    },
+    performanceStats() {
+      return {
+        frameMs: Number(performanceState.frameEma.toFixed(1)),
+        pixelRatio: Number(performanceState.pixelRatio.toFixed(2)),
+        lowQuality: performanceState.lowQuality,
+        cachedModels: modelCache.size + sightCache.size
+      };
     }
   };
 })();

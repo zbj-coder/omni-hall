@@ -59,6 +59,76 @@
   ];
   const ALL_REAGENTS = [...BASIC_REAGENTS, ...ADV_REAGENTS];
 
+  const APPARATUS = [
+    ['试管', '反应容器', 'tube'], ['烧杯', '反应容器', 'beaker'], ['锥形瓶', '反应容器', 'flask'],
+    ['圆底烧瓶', '反应容器', 'flask'], ['平底烧瓶', '反应容器', 'flask'], ['蒸馏烧瓶', '反应容器', 'distill'],
+    ['量筒', '计量移液', 'measure'], ['容量瓶', '计量移液', 'volumetric'], ['滴定管', '计量移液', 'burette'],
+    ['移液管', '计量移液', 'pipette'], ['胶头滴管', '计量移液', 'dropper'], ['注射器', '计量移液', 'syringe'],
+    ['漏斗', '分离过滤', 'funnel'], ['长颈漏斗', '分离过滤', 'funnel'], ['分液漏斗', '分离过滤', 'sepfunnel'],
+    ['玻璃棒', '分离过滤', 'rod'], ['滤纸', '分离过滤', 'filter'], ['蒸发皿', '分离过滤', 'dish'],
+    ['表面皿', '分离过滤', 'watchglass'], ['燃烧匙', '分离过滤', 'spoon'], ['水槽', '分离过滤', 'trough'],
+    ['酒精灯', '加热夹持', 'heat'], ['酒精喷灯', '加热夹持', 'heat'], ['三脚架', '加热夹持', 'tripod'],
+    ['石棉网', '加热夹持', 'gauze'], ['泥三角', '加热夹持', 'triangle'], ['坩埚', '加热夹持', 'crucible'],
+    ['坩埚钳', '加热夹持', 'tongs'], ['试管夹', '加热夹持', 'clamp'], ['铁架台', '加热夹持', 'stand'],
+    ['铁圈', '加热夹持', 'stand'], ['铁夹', '加热夹持', 'clamp'],
+    ['集气瓶', '气体密封', 'gasjar'], ['毛玻璃片', '气体密封', 'plate'], ['导管', '气体密封', 'tube'],
+    ['橡胶管', '气体密封', 'hose'], ['橡胶塞', '气体密封', 'stopper'], ['双孔塞', '气体密封', 'stopper'],
+    ['气囊', '气体密封', 'bag'], ['干燥管', '气体密封', 'drying'], ['U形管', '气体密封', 'utube'],
+    ['冷凝管', '气体密封', 'condenser'], ['尾接管', '气体密封', 'adapter'],
+    ['托盘天平', '称量检测', 'balance'], ['砝码盒', '称量检测', 'weights'], ['温度计', '称量检测', 'thermometer'],
+    ['pH计', '称量检测', 'meter'], ['镊子', '称量检测', 'tweezers'], ['药匙', '称量检测', 'spoon'], ['研钵', '称量检测', 'mortar']
+  ].map(([name, category, kind]) => ({ name, category, kind }));
+
+  function apparatusSVG(kind) {
+    const common = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
+    const shapes = {
+      tube: '<path d="M13 5h12M15 5v22a5 5 0 0 0 10 0V5"/><path d="M15 20c3 2 7 2 10 0"/>',
+      beaker: '<path d="M9 7h18l-2 22H11Z"/><path d="M12 15h12M13 21h10"/>',
+      flask: '<path d="M16 5h6v9l7 14a3 3 0 0 1-3 4H8a3 3 0 0 1-3-4l8-14Z"/><path d="M11 24h16"/>',
+      distill: '<path d="M15 5h7v10l6 12a3 3 0 0 1-3 4H9a3 3 0 0 1-3-4l9-12Z"/><path d="M22 9h8l4 5"/>',
+      measure: '<path d="M13 5h12l-2 24H15Z"/><path d="M17 11h6M17 16h5M17 21h6"/>',
+      volumetric: '<path d="M16 4h6v12l6 13a3 3 0 0 1-3 4H9a3 3 0 0 1-3-4l10-13Z"/><path d="M14 17h10"/>',
+      burette: '<path d="M16 4h6v23l-3 5-3-5Z"/><path d="M15 10h8M15 15h8M19 32v4"/>',
+      pipette: '<path d="M18 4h4v19l-2 7-2-7Z"/><path d="M17 4h6"/>',
+      dropper: '<path d="M17 4h6v8l-3 5-3-5Z"/><path d="M20 17v9M18 29c1-2 3-2 4 0"/>',
+      syringe: '<path d="M8 17h20v8H8Z"/><path d="M28 21h5M8 21H4M13 17v8M18 17v8M23 17v8"/>',
+      funnel: '<path d="M8 6h24L21 18v11l-4 3V18Z"/>',
+      sepfunnel: '<path d="M12 5h16l-4 10v5l5 9H9l5-9v-5Z"/><path d="M17 29h6M20 5v-2"/>',
+      rod: '<path d="M9 29 28 7"/><circle cx="28" cy="7" r="2"/>',
+      filter: '<path d="M8 8h24L20 22Z"/><path d="M14 24h12M16 28h8"/>',
+      dish: '<path d="M7 19c3 7 23 7 26 0Z"/><path d="M9 19c5-3 17-3 22 0"/>',
+      watchglass: '<ellipse cx="20" cy="20" rx="14" ry="5"/><path d="M8 20c4 3 20 3 24 0"/>',
+      spoon: '<path d="M9 29 24 14"/><ellipse cx="27" cy="11" rx="5" ry="3" transform="rotate(-35 27 11)"/>',
+      trough: '<path d="M6 14h28l-3 15H9Z"/><path d="M10 20h20"/>',
+      heat: '<path d="M13 29h14M15 29l2-10h6l2 10"/><path d="M20 17c-5-4 1-8 0-12 5 5 7 8 0 12Z"/>',
+      tripod: '<path d="M9 12h22M12 12 8 31M28 12l4 19M20 12v19"/>',
+      gauze: '<rect x="8" y="13" width="24" height="12"/><path d="M8 17h24M8 21h24M14 13v12M20 13v12M26 13v12"/>',
+      triangle: '<path d="M20 7 33 29H7Z"/>',
+      crucible: '<path d="M11 15h18l-3 12h-12Z"/><path d="M10 15h20"/>',
+      tongs: '<path d="M8 29 25 8M12 31 29 10M24 8l5-3M28 11l4-2"/>',
+      clamp: '<path d="M10 29 24 10M22 8l7 5M20 12l7 5"/>',
+      stand: '<path d="M12 30h18M15 30V6M15 12h14M25 12v6"/>',
+      gasjar: '<path d="M12 8h16v22H12Z"/><path d="M11 8h18M15 14h10"/>',
+      plate: '<rect x="8" y="17" width="24" height="7" rx="1"/>',
+      hose: '<path d="M7 12c8 0 7 16 15 16s8-12 12-12"/>',
+      stopper: '<path d="M13 10h14l3 18H10Z"/><path d="M16 15h8"/>',
+      bag: '<path d="M13 12c0-5 14-5 14 0 5 4 5 17-7 18S8 20 13 12Z"/><path d="M17 30h6M20 7v5"/>',
+      drying: '<path d="M8 17h7l3-5h4l3 5h7v7h-7l-3 5h-4l-3-5H8Z"/>',
+      utube: '<path d="M12 7v17a8 8 0 0 0 16 0V7M12 7h5M23 7h5"/>',
+      condenser: '<path d="M7 17h26M10 13h20v8H10Z"/><path d="M14 13V8M26 21v5"/>',
+      adapter: '<path d="M8 12h14l8 8-4 4-8-8H8Z"/>',
+      balance: '<path d="M7 29h26M11 29V17M29 29V17M8 17h24M12 17l-5 8h10ZM28 17l-5 8h10Z"/>',
+      weights: '<rect x="8" y="14" width="24" height="15" rx="2"/><path d="M13 14v-3h14v3M15 21h10"/>',
+      thermometer: '<path d="M18 6a3 3 0 0 1 6 0v17a6 6 0 1 1-6 0Z"/><path d="M21 12v13"/>',
+      meter: '<rect x="8" y="8" width="24" height="18" rx="3"/><path d="M13 20l4-4 4 3 5-6M17 30h8"/>',
+      tweezers: '<path d="M10 30 25 7M14 31 29 9"/>',
+      mortar: '<path d="M8 18h24c-2 8-6 11-12 11S10 26 8 18Z"/><path d="M23 17l7-9"/>'
+    };
+    return `<svg viewBox="0 0 40 40" ${common}>${shapes[kind] || shapes.beaker}</svg>`;
+  }
+
+  const apparatusFilter = { q: '', category: '全部' };
+
   const defaultState = () => ({ xp: 0, unlocked: false, done: {}, spawned: 0, gravityTouched: false });
   let state = defaultState();
   let saveTimer = 0;
@@ -96,7 +166,7 @@
 
   /* ---------------- 化学 ---------------- */
   const chem = {
-    doses: {}, temp: 24, heating: false, bubbles: 0, color: null, logCount: 0
+    doses: {}, temp: 24, heating: false, bubbles: 0, color: null, logCount: 0, gasProduct: ''
   };
   function dose(id) { return chem.doses[id] || 0; }
   function addReagent(r) {
@@ -105,7 +175,9 @@
     chem.doses[r.id] = dose(r.id) + 1;
     if (!chem.color) chem.color = r.color;
     else chem.color = mixColor(chem.color, r.color, r.solid ? .18 : .42);
-    addLog(`加入 ${r.name}（${r.formula}）。${r.desc || ''}`, '');
+    const packText = r.gas ? '由集气气囊导入' : r.solid ? '打开固体试剂瓶盖后用药匙加入' : '打开试剂瓶塞后沿杯壁倒入';
+    addLog(`${packText}：${r.name}（${r.formula}）。${r.desc || ''}`, '');
+    playPourAnimation(r);
     renderBeaker();
     react();
   }
@@ -137,6 +209,7 @@
     if (has('vinegar', 'soda')) {
       consume([['vinegar', 1], ['soda', 1]]);
       chem.bubbles = Math.max(chem.bubbles, 9);
+      chem.gasProduct = 'CO₂';
       chem.temp = clamp(chem.temp - 1.2, 5, 90);
       addLog('醋酸与碳酸氢钠反应，产生二氧化碳气泡：CH₃COOH + NaHCO₃ → CH₃COONa + H₂O + CO₂↑', 'good');
       gainXP('chem-gas', 80, '完成气泡反应实验');
@@ -152,6 +225,7 @@
     if (has('hcl', 'mg')) {
       consume([['hcl', 1], ['mg', 1]]);
       chem.bubbles = Math.max(chem.bubbles, 12);
+      chem.gasProduct = 'H₂';
       chem.temp = clamp(chem.temp + 5, 20, 95);
       addLog('镁与稀盐酸反应产生氢气并放热：Mg + 2HCl → MgCl₂ + H₂↑。', 'warn');
       gainXP('chem-hydrogen', 140, '完成金属与酸实验');
@@ -166,6 +240,7 @@
     if (has('hcl', 'caco3')) {
       consume([['hcl', 1], ['caco3', 1]]);
       chem.bubbles = Math.max(chem.bubbles, 10);
+      chem.gasProduct = 'CO₂';
       addLog('大理石与稀盐酸制取 CO₂：CaCO₃ + 2HCl → CaCl₂ + H₂O + CO₂↑。', 'good');
       gainXP('chem-co2-lab', 120, '完成实验室制二氧化碳');
       spawnBubbles(20);
@@ -173,6 +248,7 @@
     if (has('h2so4', 'zn')) {
       consume([['h2so4', 1], ['zn', 1]]);
       chem.bubbles = Math.max(chem.bubbles, 11);
+      chem.gasProduct = 'H₂';
       addLog('锌与稀硫酸反应产生氢气：Zn + H₂SO₄ → ZnSO₄ + H₂↑。', 'warn');
       gainXP('chem-hydrogen-zn', 130, '完成锌与酸制氢');
       spawnBubbles(22);
@@ -180,6 +256,7 @@
     if (has('h2o2', 'mno2')) {
       consume([['h2o2', 1]]);
       chem.bubbles = Math.max(chem.bubbles, 16);
+      chem.gasProduct = 'O₂';
       addLog('二氧化锰催化过氧化氢分解：2H₂O₂ —MnO₂→ 2H₂O + O₂↑；MnO₂ 作为催化剂不被消耗。', 'good');
       gainXP('chem-oxygen', 150, '完成催化制氧模拟');
       spawnBubbles(28);
@@ -232,6 +309,19 @@
       setTimeout(() => b.remove(), 2100);
     }
   }
+  function playPourAnimation(reagent) {
+    const stream = $('#pourStream');
+    if (!stream) return;
+    stream.style.background = reagent?.gas
+      ? 'linear-gradient(180deg,rgba(220,245,255,.1),rgba(220,245,255,.55))'
+      : `linear-gradient(180deg,${reagent?.color || '#9fe8ff'}22,${reagent?.color || '#9fe8ff'}aa)`;
+    stream.classList.remove('pour');
+    void stream.offsetWidth;
+    stream.classList.add('pour');
+    clearTimeout(stream._timer);
+    stream._timer = setTimeout(() => stream.classList.remove('pour'), 720);
+  }
+
   function renderBeaker() {
     const total = totalDoses();
     $('#liquid').style.height = `${Math.min(78, total * 8)}%`;
@@ -244,12 +334,20 @@
     $('#chemBubbles').textContent = chem.bubbles > 0 ? '产生气体' : '无明显气体';
     $('#beakerLabel').textContent = total ? `${total} 份模拟试剂` : '空烧杯';
     $('#burner').classList.toggle('on', chem.heating);
+    const gasBag = $('#gasBag');
+    if (gasBag) {
+      const gases = Object.keys(chem.doses).filter(id => dose(id) > 0 && ALL_REAGENTS.find(r => r.id === id)?.gas).map(reagentName);
+      if (chem.gasProduct) gases.unshift(`${chem.gasProduct}（反应生成）`);
+      gasBag.classList.toggle('show', gases.length > 0);
+      const label = $('#gasBagLabel');
+      if (label) label.textContent = gases.join(' / ') || '气体';
+    }
   }
   function reagentName(id) {
     return ALL_REAGENTS.find(r => r.id === id)?.name || id;
   }
   function emptyBeaker() {
-    chem.doses = {}; chem.temp = 24; chem.heating = false; chem.bubbles = 0; chem.color = null; chem.logCount = 0;
+    chem.doses = {}; chem.temp = 24; chem.heating = false; chem.bubbles = 0; chem.color = null; chem.logCount = 0; chem.gasProduct = '';
     $('#reactionLog').innerHTML = '<p class="muted">烧杯已清空。反应模型不保留真实危化品状态。</p>';
     $('#bubbleLayer').innerHTML = '';
     renderBeaker();
@@ -600,8 +698,49 @@
   }
   function closeUnlock() { $('#unlockModal').classList.remove('open'); clearInterval(followTimer); }
 
+  function packageKind(r) {
+    if (r.gas) return 'gas';
+    if (r.solid) return 'solid';
+    return 'liquid';
+  }
+
+  function packageIcon(r) {
+    const kind = packageKind(r);
+    if (kind === 'gas') {
+      return `<span class="pkg pkg-gas" title="气囊包装"><i></i><b>气囊</b></span>`;
+    }
+    const label = kind === 'solid' ? '瓶盖' : '瓶塞';
+    return `<span class="pkg pkg-${kind}" title="${label}包装"><i class="cap"></i><i class="bottle"></i></span>`;
+  }
+
   function reagentButton(r) {
-    return `<button class="reagent-btn" draggable="true" data-reagent="${r.id}">${r.name}<small>${r.formula}</small></button>`;
+    return `<button class="reagent-btn pkg-btn-${packageKind(r)}" draggable="true" data-reagent="${r.id}">
+      ${packageIcon(r)}<span class="reagent-name">${r.name}</span><small>${r.formula}</small>
+    </button>`;
+  }
+
+  function renderApparatus() {
+    const q = apparatusFilter.q.trim().toLowerCase();
+    const categories = ['全部', ...new Set(APPARATUS.map(a => a.category))];
+    const catEl = $('#apparatusCategories');
+    if (catEl) {
+      catEl.innerHTML = categories.map(c =>
+        `<button type="button" data-app-cat="${c}" class="${c === apparatusFilter.category ? 'on' : ''}">${c}</button>`
+      ).join('');
+    }
+    const list = APPARATUS.filter(a =>
+      (apparatusFilter.category === '全部' || a.category === apparatusFilter.category) &&
+      (!q || `${a.name}${a.category}`.toLowerCase().includes(q))
+    );
+    const tray = $('#apparatusTray');
+    if (tray) {
+      tray.innerHTML = list.map(a => `
+        <button type="button" class="apparatus-tool" draggable="true" data-app="${a.name}" data-kind="${a.kind}">
+          ${apparatusSVG(a.kind)}<span>${a.name}</span>
+        </button>`).join('') || '<p class="muted">没有匹配器材。</p>';
+    }
+    const count = $('#apparatusCount');
+    if (count) count.textContent = `${APPARATUS.length} 种`;
   }
   function renderReagents(filter = '') {
     const q = filter.trim().toLowerCase();
@@ -618,10 +757,11 @@
   }
   function addApparatusChip(name, x, y) {
     const layer = $('#apparatusLayer');
+    const kind = APPARATUS.find(a => a.name === name)?.kind || 'beaker';
     const chip = document.createElement('div');
-    chip.className = 'apparatus-chip';
-    chip.textContent = name;
-    chip.style.left = `${clamp(x - 44, 4, Math.max(4, layer.clientWidth - 92))}px`;
+    chip.className = `apparatus-chip apparatus-model-chip kind-${kind}`;
+    chip.innerHTML = `${apparatusSVG(kind)}<span>${name}</span>`;
+    chip.style.left = `${clamp(x - 52, 4, Math.max(4, layer.clientWidth - 108))}px`;
     chip.style.top = `${clamp(y - 18, 4, Math.max(4, layer.clientHeight - 40))}px`;
     chip.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -640,9 +780,24 @@
   }
   function initDragAndDrop() {
     const zone = $('#chemDropZone');
-    document.querySelectorAll('#apparatusTray [data-app]').forEach(btn => {
-      btn.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/apparatus', btn.dataset.app));
-      btn.addEventListener('click', () => addApparatusChip(btn.dataset.app, 80 + Math.random() * 260, 80 + Math.random() * 180));
+    const tray = $('#apparatusTray');
+    tray?.addEventListener('dragstart', (e) => {
+      const btn = e.target.closest('[data-app]');
+      if (btn) e.dataTransfer.setData('text/apparatus', btn.dataset.app);
+    });
+    tray?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-app]');
+      if (btn) addApparatusChip(btn.dataset.app, 80 + Math.random() * 260, 80 + Math.random() * 180);
+    });
+    $('#apparatusSearch')?.addEventListener('input', (e) => {
+      apparatusFilter.q = e.target.value;
+      renderApparatus();
+    });
+    $('#apparatusCategories')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-app-cat]');
+      if (!btn) return;
+      apparatusFilter.category = btn.dataset.appCat;
+      renderApparatus();
     });
     zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('drag-over'); });
     zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
@@ -657,6 +812,7 @@
   }
   function initUI() {
     renderReagents();
+    renderApparatus();
     $('#chemSearch').addEventListener('input', (e) => renderReagents(e.target.value));
     initDragAndDrop();
     $('#heatBtn').addEventListener('click', () => {
