@@ -163,6 +163,9 @@ async function pureTests() {
     for (const token of ['async function exportAll', 'async function importAll', 'function getSyncState', 'downloadExport']) {
       assert.ok(cloud.includes(token), token);
     }
+    const manager = fs.readFileSync(path.join(__dirname, '..', 'public', 'save-manager.js'), 'utf8');
+    assert.ok(manager.includes('qiluSaveFab'));
+    assert.ok(manager.includes('importAll'));
   });
 }
 

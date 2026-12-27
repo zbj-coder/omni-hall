@@ -197,6 +197,7 @@ const ACCOUNT_WIDGET_TAG = '<script src="/account-widget.js?v=3.4.0" defer></scr
 const SAVE_MERGE_TAG = '<script src="/save-merge.js?v=3.4.0" defer></script>';
 const CLOUD_SAVE_TAG = '<script src="/cloud-save.js?v=3.4.0" defer></script>';
 const SAVE_CONFLICT_UI_TAG = '<script src="/save-conflict-ui.js?v=3.4.0" defer></script>';
+const SAVE_MANAGER_TAG = '<script src="/save-manager.js?v=3.4.0" defer></script>';
 const ERROR_REPORT_TAG = '<script src="/error-report.js?v=3.4.0" defer></script>';
 const REWARD_LEDGER_TAG = '<script src="/reward-ledger.js?v=3.4.0" defer></script>';
 const ECONOMY_TAG = '<script src="/economy-client.js?v=3.4.0" defer></script>';
@@ -218,6 +219,7 @@ function injectionTagsFor(filePath) {
     SAVE_MERGE_TAG,
     CLOUD_SAVE_TAG,
     SAVE_CONFLICT_UI_TAG,
+    SAVE_MANAGER_TAG,
     REWARD_LEDGER_TAG,
     ECONOMY_TAG
   );
