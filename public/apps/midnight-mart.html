@@ -13,7 +13,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .primary{background:linear-gradient(135deg,#ff7ab8,#ffb86b);border:0;color:#241018;font-weight:1000}
 .good{color:var(--green)}.bad{color:#ff8da1}.warn{color:var(--yellow)}
 .app{height:100%;display:flex;flex-direction:column;min-height:0}
-.hud{display:grid;grid-template-columns:170px repeat(6,minmax(78px,1fr)) auto;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);background:rgba(10,5,16,.76);backdrop-filter:blur(14px)}
+.hud{display:grid;grid-template-columns:170px repeat(7,minmax(72px,1fr)) auto;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);background:rgba(10,5,16,.76);backdrop-filter:blur(14px)}
 .brand{font-weight:1000;letter-spacing:.06em}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.22em;margin-top:3px}
 .stat{border:1px solid var(--line);background:rgba(255,255,255,.045);border-radius:13px;padding:7px 11px}.stat span{display:block;color:var(--muted);font-size:11px}.stat b{font-size:17px;line-height:1.25}
 .main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 286px;gap:12px;padding:12px 14px 14px}
@@ -27,9 +27,11 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 .checkout{padding:15px;border-radius:18px;background:linear-gradient(135deg,rgba(255,122,184,.2),rgba(255,184,107,.12));border:1px solid rgba(255,184,107,.35);text-align:center}.checkout .q{font-size:13px;color:var(--muted);margin-bottom:8px}.checkout b{font-size:22px}.checkout button{width:100%;margin-top:10px;padding:13px;font-size:16px}
 .upgrades{display:grid;gap:8px}.up{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}.up small{grid-column:1/3;color:var(--muted);line-height:1.4}.up b{color:var(--blue)}
 .log{min-height:74px;max-height:130px;overflow:auto;border-top:1px solid var(--line);padding-top:9px;font-size:12px;line-height:1.65;color:var(--muted)}.log div{margin-bottom:3px}.log .ok{color:var(--green)}.log .no{color:#ff8da1}
-.overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,4,13,.72);backdrop-filter:blur(8px);z-index:5;padding:22px}.overlay.show{display:flex}.modal{width:min(470px,95%);border:1px solid rgba(255,184,107,.38);border-radius:26px;background:linear-gradient(160deg,#2b1734,#12091b);padding:27px;text-align:center;box-shadow:0 24px 90px #0008}.modal h2{margin:0 0 10px;font-size:30px}.modal p{color:var(--muted);line-height:1.75}.resultGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:16px 0}.resultGrid div{background:rgba(255,255,255,.06);border-radius:14px;padding:11px}.resultGrid b{display:block;font-size:20px}.actions{display:flex;gap:9px;justify-content:center;flex-wrap:wrap}
-.kbd{position:absolute;left:14px;bottom:12px;color:rgba(255,244,232,.55);font-size:12px;background:rgba(0,0,0,.25);padding:7px 10px;border-radius:999px}.icon-btn{width:40px;padding:8px 0;font-weight:900}.eventBanner{position:absolute;top:16px;left:50%;transform:translateX(-50%) translateY(-16px);opacity:0;transition:.25s;padding:10px 18px;border-radius:999px;background:linear-gradient(135deg,rgba(255,122,184,.92),rgba(255,184,107,.92));color:#241018;font-weight:1000;box-shadow:0 12px 36px rgba(255,122,184,.28);pointer-events:none}.eventBanner.show{opacity:1;transform:translateX(-50%) translateY(0)}
-@media(max-width:900px){.hud{grid-template-columns:repeat(3,1fr)}.brand{grid-column:1/-1}.main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 250px}.panel{display:grid;grid-template-columns:1fr 1fr;overflow:auto}.panel h3,.log{display:none}.checkout{grid-row:span 2}}
+.overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,4,13,.72);backdrop-filter:blur(8px);z-index:5;padding:22px}.overlay.show{display:flex}.modal{width:min(520px,95%);border:1px solid rgba(255,184,107,.38);border-radius:26px;background:linear-gradient(160deg,#2b1734,#12091b);padding:27px;text-align:center;box-shadow:0 24px 90px #0008}.modal h2{margin:0 0 10px;font-size:30px}.modal p{color:var(--muted);line-height:1.7}.resultGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:16px 0}.resultGrid div{background:rgba(255,255,255,.06);border-radius:14px;padding:11px}.resultGrid b{display:block;font-size:20px}.actions{display:flex;gap:9px;justify-content:center;flex-wrap:wrap}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:16px 0}.modeCard{text-align:left;padding:12px}.modeCard b{display:block;margin-bottom:5px}.modeCard small{color:var(--muted);line-height:1.45;display:block}.modeCard.active{border-color:var(--pink);background:linear-gradient(135deg,rgba(255,122,184,.22),rgba(255,184,107,.12));box-shadow:0 0 24px rgba(255,122,184,.14)}
+.kbd{position:absolute;left:14px;bottom:12px;color:rgba(255,244,232,.55);font-size:12px;background:rgba(0,0,0,.25);padding:7px 10px;border-radius:999px}.fps{position:absolute;right:14px;top:12px;color:rgba(255,224,138,.62);font:800 11px/1 ui-monospace,Consolas,monospace;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08);padding:7px 9px;border-radius:999px}
+.icon-btn{width:40px;padding:8px 0;font-weight:900}.eventBanner{position:absolute;top:16px;left:50%;transform:translateX(-50%) translateY(-16px);opacity:0;transition:.25s;padding:10px 18px;border-radius:999px;background:linear-gradient(135deg,rgba(255,122,184,.92),rgba(255,184,107,.92));color:#241018;font-weight:1000;box-shadow:0 12px 36px rgba(255,122,184,.28);pointer-events:none;white-space:nowrap}.eventBanner.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media(max-width:900px){.hud{grid-template-columns:repeat(3,1fr)}.brand{grid-column:1/-1}.main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 250px}.panel{display:grid;grid-template-columns:1fr 1fr;overflow:auto}.panel h3,.log{display:none}.checkout{grid-row:span 2}.modes{grid-template-columns:1fr}.fps{display:none}}
 </style>
 </head>
 <body>
@@ -37,12 +39,12 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
  <header class="hud">
   <div class="brand">深夜便利店<small>MIDNIGHT MART</small></div>
   <div class="stat"><span>现金</span><b id="cash">¥0</b></div>
-  <div class="stat"><span>第几天</span><b id="day">1</b></div>
+  <div class="stat"><span id="dayLabel">第几天</span><b id="day">1</b></div>
   <div class="stat"><span>剩余</span><b id="time">75s</b></div>
   <div class="stat"><span>今日营收</span><b id="revenue">¥0</b></div>
   <div class="stat"><span>口碑</span><b id="rep">50</b></div>
   <div class="stat"><span>排队</span><b id="queue">0</b></div>
-  <div class="stat"><span>日目标</span><b id="goal">¥0</b></div>
+  <div class="stat"><span>目标</span><b id="goal">¥0</b></div>
   <button id="btnPause">暂停</button>
   <button id="btnSpeed" class="icon-btn" title="切换速度">1×</button>
   <button id="btnSound" class="icon-btn" title="声音 M">♪</button>
@@ -52,14 +54,21 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
   <section class="stage">
    <canvas id="cv" width="960" height="560"></canvas>
    <div class="kbd">空格收银 · P 暂停 · M 声音 · F 全屏</div>
+   <div id="fps" class="fps">-- FPS</div>
    <div id="eventBanner" class="eventBanner">晚高峰来了！</div>
    <div id="overlay" class="overlay show">
     <div class="modal">
      <h2 id="mTitle">凌晨零点，开店</h2>
-     <p id="mText">补货、接待顾客、收银、升级设备。撑过每天租金和递增营业目标，看看你能把便利店开到第几天。</p>
+     <p id="mText">补货、接待顾客、收银、升级设备。新增三种班次：经典经营、晚高峰冲刺和周末囤货。</p>
+     <div id="modeCards" class="modes">
+      <button class="modeCard active" data-mode="classic"><b>🌙 经典经营</b><small>75 秒一夜，租金和目标逐日上升，适合长期存档。</small></button>
+      <button class="modeCard" data-mode="rush"><b>🔥 晚高峰冲刺</b><small>客流更快、耐心更低，挑战最高连击和峰值营收。</small></button>
+      <button class="modeCard" data-mode="bulk"><b>🛒 周末囤货</b><small>顾客买得更多、耐心更足，但库存压力和客单波动更大。</small></button>
+     </div>
      <div id="mResult" class="resultGrid" style="display:none"></div>
      <div class="actions">
       <button id="mStart" class="primary">开始营业</button>
+      <button id="mSwitch" style="display:none">切换班次</button>
       <button id="mRestart" style="display:none">重开新档</button>
      </div>
     </div>
@@ -81,13 +90,13 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 </div>
 <script>
 (()=>{'use strict';
-const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),W=960,H=560;
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),W=960,H=560,DPR=Math.min(2,window.devicePixelRatio||1);
 const SAVE='midnight-mart-v1';
 const GOODS=[
- {name:'热便当',icon:'🍱',cost:18,price:32,pos:[150,178],color:'#ffb86b'},
- {name:'冰饮料',icon:'🥤',cost:6,price:13,pos:[350,178],color:'#7dd3fc'},
- {name:'零食',icon:'🍟',cost:4,price:10,pos:[150,318],color:'#ff7ab8'},
- {name:'日用品',icon:'🧻',cost:11,price:24,pos:[350,318],color:'#c4b5fd'}
+ {name:'热便当',icon:'🍱',cost:18,price:32,pos:[150,178],color:'#ffb86b',margin:14},
+ {name:'冰饮料',icon:'🥤',cost:6,price:13,pos:[350,178],color:'#7dd3fc',margin:7},
+ {name:'零食',icon:'🍟',cost:4,price:10,pos:[150,318],color:'#ff7ab8',margin:6},
+ {name:'日用品',icon:'🧻',cost:11,price:24,pos:[350,318],color:'#c4b5fd',margin:13}
 ];
 const UPG=[
  {key:'box',name:'批量进货',desc:'每次补货数量 +4',base:120,grow:1.65,max:8},
@@ -95,10 +104,29 @@ const UPG=[
  {key:'flow',name:'霓虹招牌',desc:'顾客出现速度提升',base:200,grow:1.75,max:8},
  {key:'price',name:'精品陈列',desc:'所有售价 +8%',base:240,grow:1.8,max:8}
 ];
-let save=load(),state,muted=localStorage.getItem('qilu-game-muted')==='1',speedMul=1;
-function load(){try{return Object.assign({cash:1200,day:1,rep:50,up:{box:0,speed:0,flow:0,price:0},bestDay:1},JSON.parse(localStorage.getItem(SAVE)||'{}'))}catch(e){return{cash:1200,day:1,rep:50,up:{box:0,speed:0,flow:0,price:0},bestDay:1}}}
+const MODES={
+ classic:{name:'经典经营',time:75,goal:w=>260+w*130,rent:w=>160+w*35,spawn:1,patience:1,qtyBias:0,rush:1},
+ rush:{name:'晚高峰冲刺',time:80,goal:w=>520+w*105,rent:()=>0,spawn:.68,patience:.82,qtyBias:0,rush:.72},
+ bulk:{name:'周末囤货',time:90,goal:w=>650+w*125,rent:w=>120+w*22,spawn:1.18,patience:1.22,qtyBias:1,rush:1.15}
+};
+const KINDS=[
+ {key:'rush',icon:'🏃',speed:[118,158],pat:[12,18],wait:[.65,1.05],pref:[3.2,2.4,1.2,.4],qty:1},
+ {key:'foodie',icon:'🧑',speed:[82,110],pat:[19,28],wait:[1.1,1.75],pref:[3.1,1.2,2.2,.8],qty:1},
+ {key:'stock',icon:'🛒',speed:[58,82],pat:[25,37],wait:[1.45,2.2],pref:[1.1,.8,1.8,3.4],qty:[2,4]}
+];
+let save=load(),state,mode='classic',menuOpen=true,muted=localStorage.getItem('qilu-game-muted')==='1',speedMul=1,frameEMA=16.7,fpsTick=0,bgCache=null;
+function load(){try{return Object.assign({cash:1200,day:1,rep:50,up:{box:0,speed:0,flow:0,price:0},bestDay:1,best:{classic:0,rush:0,bulk:0},orders:0},JSON.parse(localStorage.getItem(SAVE)||'{}'))}catch(e){return{cash:1200,day:1,rep:50,up:{box:0,speed:0,flow:0,price:0},bestDay:1,best:{classic:0,rush:0,bulk:0},orders:0}}}
 function persist(){try{localStorage.setItem(SAVE,JSON.stringify(save))}catch(e){}}
-function newDay(){state={running:false,paused:false,time:75,goal:260+save.day*130,revenue:0,cost:0,sold:0,lost:0,combo:0,bestCombo:0,comboTimer:0,spawn:1.2,eventClock:16,rush:0,customers:[],queue:[],service:0,serving:null,floater:[],flash:0,ended:false};renderGoods();renderUps();updateHud();draw()}
+function fitCanvas(){const r=cv.getBoundingClientRect();if(!r.width)return;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0)}
+function buildBackground(){const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#2a1736');bg.addColorStop(.55,'#1b1024');bg.addColorStop(1,'#0d0814');g.fillStyle=bg;g.fillRect(0,0,W,H);g.strokeStyle='rgba(255,184,107,.08)';for(let y=390;y<H;y+=34){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}g.fillStyle='#111827';roundPath(g,34,34,250,104,16);g.fill();g.fillStyle='rgba(125,211,252,.16)';roundPath(g,44,44,230,84,12);g.fill();g.fillStyle='#fde68a';g.font='900 24px system-ui';g.fillText('24H MART',72,82);g.font='13px system-ui';g.fillStyle='#f9a8d4';g.fillText('深夜也有热便当',88,108);bgCache=c}
+function roundPath(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function cfg(){return MODES[mode]}
+function releaseReservation(c){if(!c?.qty)return;const g=GOODS[c.want];g.reserved=Math.max(0,(g.reserved||0)-c.qty)}
+function newDay(wave){
+ GOODS.forEach(g=>g.reserved=0);
+ const c=cfg();state={running:false,paused:false,time:c.time,wave:wave||1,goal:c.goal(wave||1),revenue:0,cost:0,sold:0,orders:0,lost:0,combo:0,bestCombo:0,comboTimer:0,spawn:1.1,eventClock:15,rush:0,boom:0,customers:[],queue:[],service:0,serving:null,floater:[],flash:0,ended:false};
+ $('dayLabel').textContent=mode==='classic'?'第几天':(mode==='rush'?'冲刺场次':'囤货场次');renderGoods();renderUps();updateHud();draw();
+}
 function log(msg,cls=''){const box=$('log');const d=document.createElement('div');if(cls)d.className=cls;d.textContent=msg;box.prepend(d);while(box.children.length>30)box.lastChild.remove()}
 function fmt(n){return '¥'+Math.round(n).toLocaleString('zh-CN')}
 function priceOf(g){return Math.round(g.price*(1+save.up.price*.08))}
@@ -110,112 +138,121 @@ function restock(i){
 function upgrade(i){
  const u=UPG[i],lv=save.up[u.key];if(lv>=u.max)return;const cost=Math.round(u.base*Math.pow(u.grow,lv));
  if(save.cash<cost){log('现金不足，升级失败','no');return}
- save.cash-=cost;save.up[u.key]++;persist();renderUps();updateHud();log(`${u.name}升级到 Lv.${save.up[u.key]}`,'ok');
+ save.cash-=cost;save.up[u.key]++;persist();renderUps();updateHud();log(`${u.name}升级到 Lv.${save.up[u.key]}`,'ok');beep(720,.09,'triangle',.05);
 }
 function renderGoods(){const box=$('goods');box.innerHTML='';GOODS.forEach((g,i)=>{if(g.stock===undefined)g.stock=12;const b=document.createElement('button');b.innerHTML=`<span class="name">${g.icon} ${g.name}</span><span class="stock">${g.stock}</span><span class="meta">售价 ${fmt(priceOf(g))} · 进 ${fmt(g.cost* (10+save.up.box*4))} / ${10+save.up.box*4}件</span>`;b.onclick=()=>restock(i);box.appendChild(b)})}
 function renderUps(){const box=$('ups');box.innerHTML='';UPG.forEach((u,i)=>{const lv=save.up[u.key],cost=lv>=u.max?null:Math.round(u.base*Math.pow(u.grow,lv));const b=document.createElement('button');b.className='up';b.disabled=lv>=u.max;b.innerHTML=`<span>${u.name} <b>Lv.${lv}</b></span><span>${lv>=u.max?'满':fmt(cost)}</span><small>${u.desc}</small>`;b.onclick=()=>upgrade(i);box.appendChild(b)})}
+function chooseKind(){const r=Math.random();if(mode==='rush')return r<.62?KINDS[0]:r<.9?KINDS[1]:KINDS[2];if(mode==='bulk')return r<.2?KINDS[0]:r<.52?KINDS[1]:KINDS[2];return r<.38?KINDS[0]:r<.76?KINDS[1]:KINDS[2]}
+function chooseWant(kind){
+ const avail=GOODS.map((g,i)=>({i,avail:g.stock-(g.reserved||0),w:g.margin*(kind.pref[i]||1)})).filter(x=>x.avail>0);
+ if(!avail.length)return Math.floor(Math.random()*GOODS.length);
+ let total=avail.reduce((s,x)=>s+x.w,0),roll=Math.random()*total;
+ for(const x of avail){roll-=x.w;if(roll<=0)return x.i}
+ return avail[0].i;
+}
 function spawnCustomer(){
- const want=Math.floor(Math.random()*GOODS.length);
- const target=GOODS[want].pos;
- state.customers.push({x:480+(Math.random()-.5)*40,y:510,state:'enter',want,tx:target[0]+(Math.random()-.5)*34,ty:target[1]+42,wait:0,patience:18+Math.random()*10,maxPatience:28,speed:96+Math.random()*42,color:`hsl(${Math.floor(Math.random()*360)},70%,72%)`,id:Math.random()});
+ const kind=chooseKind(),want=chooseWant(kind),speed=kind.speed[0]+Math.random()*(kind.speed[1]-kind.speed[0]);
+ const maxPat=(kind.pat[0]+Math.random()*(kind.pat[1]-kind.pat[0]))*cfg().patience*(save.rep>=75?.9:1);
+ state.customers.push({x:480+(Math.random()-.5)*40,y:510,state:'enter',want,kind:kind.key,icon:kind.icon,waitRange:kind.wait,qty:1,tx:GOODS[want].pos[0]+(Math.random()-.5)*34,ty:GOODS[want].pos[1]+42,wait:0,patience:maxPat,maxPatience:maxPat,speed,color:`hsl(${Math.floor(Math.random()*360)},72%,74%)`,id:Math.random()});
 }
 function moveTo(c,dt,speed){const dx=c.tx-c.x,dy=c.ty-c.y,d=Math.hypot(dx,dy);if(d<3)return true;c.x+=dx/d*speed*dt;c.y+=dy/d*speed*dt;return false}
 function update(rawDt){
  if(!state.running||state.paused||state.ended)return;
- const dt=rawDt*speedMul;
+ const dt=rawDt*speedMul,c=cfg();
  state.time-=dt;state.comboTimer-=dt;if(state.comboTimer<=0)state.combo=0;
- state.eventClock-=dt;state.rush=Math.max(0,state.rush-dt);
+ state.eventClock-=dt;state.rush=Math.max(0,state.rush-dt);state.boom=Math.max(0,state.boom-dt);
  const banner=$('eventBanner');
  if(state.rush>0){banner.textContent=`🔥 晚高峰 ${Math.ceil(state.rush)}s`;banner.classList.add('show')}
- else if(state.eventClock<=0){state.rush=9+save.day;state.eventClock=24+Math.random()*10;log('晚高峰来临，客流明显增加！','ok');beep(740,.12,'triangle',.06)}
- else banner.classList.remove('show');
+ else if(state.boom>0){banner.textContent=`⭐ 口碑推荐 ${Math.ceil(state.boom)}s · 客单增加`;banner.classList.add('show')}
+ else if(state.eventClock<=0){
+   if(Math.random()<.68){state.rush=(mode==='rush'?12:9+state.wave*.45);state.eventClock=22+Math.random()*9;log('晚高峰来临，客流明显增加！','ok');beep(740,.12,'triangle',.06)}
+   else{state.boom=8+Math.min(6,state.wave*.35);state.eventClock=26+Math.random()*10;log('社交平台推荐生效，顾客开始多买一件！','ok');beep(880,.14,'triangle',.06)}
+ }else banner.classList.remove('show');
  state.spawn-=dt;
- const interval=Math.max(.52,2.55-save.up.flow*.22)*(0.82+Math.random()*.36)*(save.rep>=75?.82:1)*(state.rush>0?.52:1);
+ const interval=Math.max(mode==='rush'?.38:.52,(2.55-save.up.flow*.22)*c.spawn)*(0.82+Math.random()*.36)*(save.rep>=75?.82:1)*(state.rush>0?.52*c.rush:1);
  if(state.spawn<=0){spawnCustomer();state.spawn=interval}
  for(let i=state.customers.length-1;i>=0;i--){
-  const c=state.customers[i];c.patience-=dt;
-  if(c.state==='enter'){c.tx=c.tx||GOODS[c.want].pos[0];if(moveTo(c,dt,c.speed)){c.state='shop';c.wait=1.1+Math.random()*.8}}
-  else if(c.state==='shop'){c.wait-=dt;if(c.wait<=0){
-    if(GOODS[c.want].stock-(GOODS[c.want].reserved||0)>0){GOODS[c.want].reserved=(GOODS[c.want].reserved||0)+1;c.state='queue';c.tx=690;c.ty=350+state.queue.length*34;state.queue.push(c)}
-    else{leaveAngry(c,'缺货');state.customers.splice(i,1)}
+  const cu=state.customers[i];cu.patience-=dt;
+  if(cu.state==='enter'){cu.tx=GOODS[cu.want].pos[0];cu.ty=GOODS[cu.want].pos[1]+42;if(moveTo(cu,dt,cu.speed)){cu.state='shop';cu.wait=cu.waitRange[0]+Math.random()*(cu.waitRange[1]-cu.waitRange[0])}}
+  else if(cu.state==='shop'){cu.wait-=dt;if(cu.wait<=0){
+    const g=GOODS[cu.want],avail=g.stock-(g.reserved||0);
+    if(avail>0){
+      const kd=KINDS.find(k=>k.key===cu.kind)||KINDS[1];let qty=1;
+      if(Array.isArray(kd.qty))qty=Math.min(avail,kd.qty[0]+Math.floor(Math.random()*(kd.qty[1]-kd.qty[0]+1)));
+      if(state.boom>0&&avail>qty&&Math.random()<.55)qty++;
+      if(mode==='bulk'&&avail>qty&&Math.random()<.35)qty++;
+      cu.qty=qty;g.reserved=(g.reserved||0)+qty;cu.state='queue';cu.tx=690;cu.ty=350+state.queue.length*34;state.queue.push(cu);
+    }else{leaveAngry(cu,'缺货');state.customers.splice(i,1)}
   }}
-  else if(c.state==='queue'){
-    const qi=state.queue.indexOf(c);c.tx=690;c.ty=342+qi*32;
-    if(qi===0&&!state.serving){startService(c)}
-    if(c.patience<=0){const qi2=state.queue.indexOf(c);if(qi2>=0)state.queue.splice(qi2,1);leaveAngry(c,'等太久');state.customers.splice(i,1)}
-  }else if(c.state==='leave'){c.tx=480;c.ty=525;if(moveTo(c,dt,c.speed*1.25))state.customers.splice(i,1)}
+  else if(cu.state==='queue'){
+    if(cu===state.serving){cu.tx=752;cu.ty=344;continue}
+    const qi=state.queue.indexOf(cu);cu.tx=690;cu.ty=342+Math.min(qi,6)*30;
+    if(qi===0&&!state.serving)startService(cu);
+    if(cu.patience<=0){const qi2=state.queue.indexOf(cu);if(qi2>=0)state.queue.splice(qi2,1);releaseReservation(cu);leaveAngry(cu,'等太久');state.customers.splice(i,1)}
+  }else if(cu.state==='leave'){cu.tx=480;cu.ty=525;if(moveTo(cu,dt,cu.speed*1.25))state.customers.splice(i,1)}
  }
- if(state.serving){
-  state.service-=dt;
-  if(state.service<=0)completeSale();
- }
+ if(state.serving){state.service-=dt;if(state.service<=0)completeSale()}
  updateHud();
  if(state.time<=0)endDay();
 }
 function startService(c){
- state.serving=c;const base=1.65*Math.pow(.82,save.up.speed);state.service=base;$('currentHint').textContent=`正在结账：${GOODS[c.want].name}`;
+ state.serving=c;const base=(c.kind==='stock'?2.15:1.65)*Math.pow(.82,save.up.speed);state.service=base;$('currentHint').textContent=`正在结账：${c.qty} 件 ${GOODS[c.want].name}`;
 }
 function checkout(){
  if(!state.running||state.paused||state.ended)return;
  if(!state.serving&&state.queue.length){startService(state.queue[0]);beep(520,.05)}
  else if(state.serving){state.service=Math.min(state.service,.12)}
- else toastFloat(760,300,'没有顾客','#ff8da1');
+ else float(760,300,'没有顾客','#ff8da1');
 }
 function completeSale(){
- const c=state.serving;if(!c)return;const g=GOODS[c.want];
- g.stock=Math.max(0,g.stock-1);g.reserved=Math.max(0,(g.reserved||1)-1);
- const amount=priceOf(g);save.cash+=amount;state.revenue+=amount;state.sold++;state.combo++;state.bestCombo=Math.max(state.bestCombo,state.combo);state.comboTimer=4;save.rep=Math.min(100,save.rep+.35);
- float(c.x,c.y-24,`+${amount}`,'#7ee787');state.queue.shift();state.customers.splice(state.customers.indexOf(c),1);state.serving=null;
+ const c=state.serving;if(!c)return;const g=GOODS[c.want],qty=c.qty||1;
+ g.stock=Math.max(0,g.stock-qty);g.reserved=Math.max(0,(g.reserved||qty)-qty);
+ const amount=priceOf(g)*qty;save.cash+=amount;state.revenue+=amount;state.sold+=qty;state.orders++;state.combo++;state.bestCombo=Math.max(state.bestCombo,state.combo);state.comboTimer=4;save.rep=Math.min(100,save.rep+.28+qty*.04);save.orders=(save.orders||0)+1;
+ float(c.x,c.y-24,`+${amount}${qty>1?` ×${qty}`:''}`,'#7ee787');state.queue.shift();state.customers.splice(state.customers.indexOf(c),1);state.serving=null;
  $('combo').textContent=`连击 ${state.combo}`;renderGoods();persist();beep(660+Math.min(state.combo,12)*35,.08,'triangle',.045);
- if(state.queue.length){setTimeout(()=>{if(state.running&&!state.ended&&state.queue[0])startService(state.queue[0])},120)}
+ if(state.queue.length){setTimeout(()=>{if(state.running&&!state.ended&&state.queue[0])startService(state.queue[0])},100)}
 }
-function leaveAngry(c,reason){save.rep=Math.max(0,save.rep-2.2);state.lost++;float(c.x,c.y-22,reason,'#ff8da1');log(`一位顾客因${reason}离开，口碑下降`,'no');beep(150,.16,'sawtooth',.04)}
+function leaveAngry(c,reason){save.rep=Math.max(0,save.rep-2.2);state.lost++;float(c.x,c.y-22,reason,'#ff8da1');log(`一位${c.icon||''}顾客因${reason}离开，口碑下降`,'no');beep(150,.16,'sawtooth',.04)}
 function endDay(){
- state.ended=true;state.running=false;const rent=160+save.day*35;const goal=state.goal;const bonus=state.revenue>=goal?120+save.day*20:0;
- save.cash-=rent;save.cash+=bonus;save.bestDay=Math.max(save.bestDay,save.day);persist();
- $('mTitle').textContent=save.cash<0?'现金断裂':'打烊结算';$('mText').textContent=save.cash<0?'支付租金后现金为负。升级和进货节奏需要重新安排；可重开新档，升级保留。':`第 ${save.day} 天结束。目标 ${fmt(goal)}，租金 ${fmt(rent)}${bonus?`，达标奖金 ${fmt(bonus)}`:''}。`;
- const box=$('mResult');box.style.display='grid';box.innerHTML=`<div><span>营收</span><b class="good">${fmt(state.revenue)}</b></div><div><span>成交</span><b>${state.sold} 单</b></div><div><span>最高连击</span><b class="good">${state.bestCombo}</b></div><div><span>流失</span><b class="bad">${state.lost}</b></div><div><span>营业成本</span><b class="warn">${fmt(state.cost)}</b></div><div><span>租金</span><b>${fmt(rent)}</b></div><div><span>达标奖金</span><b class="good">${fmt(bonus)}</b></div>`;
- $('mStart').textContent=save.cash<0?'查看重开':(state.revenue>=goal?'进入第 '+(save.day+1)+' 天':'勉强维持，继续');$('mStart').style.display='';$('mRestart').style.display=save.cash<0?'':'none';$('overlay').classList.add('show');
+ state.ended=true;state.running=false;const c=cfg(),rent=c.rent(state.wave),goal=state.goal;const bonus=state.revenue>=goal?120+state.wave*20:0;
+ save.cash-=rent;save.cash+=bonus;save.bestDay=Math.max(save.bestDay,save.day);save.best[mode]=Math.max(save.best[mode]||0,Math.round(state.revenue));persist();
+ $('mTitle').textContent=save.cash<0?'现金断裂':(mode==='classic'?'打烊结算':`${c.name}结算`);
+ $('mText').textContent=save.cash<0?'支付租金后现金为负。升级和进货节奏需要重新安排；可重开新档，升级保留。':`${c.name}第 ${state.wave} 场结束。目标 ${fmt(goal)}，租金 ${fmt(rent)}${bonus?`，达标奖金 ${fmt(bonus)}`:''}。本模式最佳营收 ${fmt(save.best[mode]||0)}。`;
+ const box=$('mResult');box.style.display='grid';box.innerHTML=`<div><span>营收</span><b class="good">${fmt(state.revenue)}</b></div><div><span>售出</span><b>${state.sold} 件</b></div><div><span>订单/最高连击</span><b>${state.orders} / ${state.bestCombo}</b></div><div><span>流失</span><b class="bad">${state.lost}</b></div><div><span>营业成本</span><b class="warn">${fmt(state.cost)}</b></div><div><span>租金</span><b>${fmt(rent)}</b></div><div><span>达标奖金</span><b class="good">${fmt(bonus)}</b></div><div><span>口碑</span><b>${Math.round(save.rep)}</b></div>`;
+ $('modeCards').style.display='none';$('mStart').textContent=save.cash<0?'查看重开':(state.revenue>=goal?'进入下一场':'继续经营');$('mStart').style.display='';$('mSwitch').style.display='';$('mRestart').style.display=save.cash<0?'':'none';$('overlay').classList.add('show');
 }
-function nextDay(){if(save.cash<0){restart();return}save.day++;save.rep=Math.max(20,save.rep);newDay();$('overlay').classList.remove('show');state.running=true}
-function restart(){save=Object.assign({cash:1200,day:1,rep:50,up:{box:0,speed:0,flow:0,price:0},bestDay:save.bestDay},{});persist();GOODS.forEach(g=>g.stock=12);newDay();$('overlay').classList.remove('show');state.running=true;log('新档开始：先保证便当和饮料库存。')}
-function updateHud(){if(!state)return;$('cash').textContent=fmt(save.cash);$('day').textContent=save.day;$('time').textContent=Math.ceil(state.time)+'s';$('revenue').textContent=fmt(state.revenue);$('rep').textContent=Math.round(save.rep);$('queue').textContent=state.queue.length;$('goal').textContent=fmt(state.goal);$('btnPause').textContent=state.paused?'继续':'暂停';$('btnSpeed').textContent=speedMul+'×';$('btnSound').textContent=muted?'✕':'♪';$('btnCheckout').innerHTML=state.serving?`结账中 ${Math.max(0,state.service).toFixed(1)}s`:(state.queue.length?`收银 ${fmt(priceOf(GOODS[state.queue[0].want]))}`:'收银 ¥0')}
+function nextRun(){if(save.cash<0){restart();return}menuOpen=false;if(mode==='classic'){save.day++;save.rep=Math.max(20,save.rep);newDay(save.day)}else newDay(state.wave+1);$('overlay').classList.remove('show');state.running=true}
+function restart(){save=Object.assign({cash:1200,day:1,rep:50,up:{box:0,speed:0,flow:0,price:0},bestDay:save.bestDay,best:save.best,orders:save.orders},{});persist();GOODS.forEach(g=>{g.stock=12;g.reserved=0});menuOpen=false;newDay(1);$('overlay').classList.remove('show');state.running=true;log('新档开始：先保证便当和饮料库存。')}
+function showMenu(){menuOpen=true;state&&(state.running=false);$('mTitle').textContent='选择班次';$('mText').textContent='三种经营节奏共享升级与现金存档；挑战模式不按经典天数收租。';$('mResult').style.display='none';$('modeCards').style.display='grid';$('mStart').textContent='开始营业';$('mStart').style.display='';$('mSwitch').style.display='none';$('mRestart').style.display='none';$('overlay').classList.add('show')}
+function startFromMenu(){menuOpen=false;GOODS.forEach(g=>{g.stock=12;g.reserved=0});newDay(mode==='classic'?save.day:1);$('overlay').classList.remove('show');state.running=true}
+function updateHud(){if(!state)return;$('cash').textContent=fmt(save.cash);$('day').textContent=state.wave;$('time').textContent=Math.ceil(state.time)+'s';$('revenue').textContent=fmt(state.revenue);$('rep').textContent=Math.round(save.rep);$('queue').textContent=state.queue.length;$('goal').textContent=fmt(state.goal);$('btnPause').textContent=state.paused?'继续':'暂停';$('btnSpeed').textContent=speedMul+'×';$('btnSound').textContent=muted?'✕':'♪';const q=state.queue[0];$('btnCheckout').innerHTML=state.serving?`结账中 ${Math.max(0,state.service).toFixed(1)}s`:(q?`收银 ${fmt(priceOf(GOODS[q.want])*(q.qty||1))}`:'收银 ¥0')}
 function float(x,y,text,color){state.floater.push({x,y,text,color,life:1})}
-function toastFloat(x,y,t,c){float(x,y,t,c)}
 function draw(){
- ctx.clearRect(0,0,W,H);
- // wall/floor
- const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#2a1736');bg.addColorStop(.55,'#1b1024');bg.addColorStop(1,'#0d0814');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
- ctx.strokeStyle='rgba(255,184,107,.08)';for(let y=390;y<H;y+=34){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
- // windows neon
- ctx.fillStyle='#111827';round(34,34,250,104,16);ctx.fill();ctx.fillStyle='rgba(125,211,252,.16)';round(44,44,230,84,12);ctx.fill();ctx.fillStyle='#fde68a';ctx.font='900 24px system-ui';ctx.fillText('24H MART',72,82);ctx.font='13px system-ui';ctx.fillStyle='#f9a8d4';ctx.fillText('深夜也有热便当',88,108);
- // shelves
+ ctx.setTransform(cv.width/W,0,0,cv.height/H,0,0);ctx.clearRect(0,0,W,H);if(bgCache)ctx.drawImage(bgCache,0,0,W,H);
  GOODS.forEach((g,i)=>{const [x,y]=g.pos;ctx.save();ctx.fillStyle='#3b2430';round(x-72,y-34,144,82,12);ctx.fill();ctx.strokeStyle=g.color+'66';ctx.lineWidth=2;ctx.stroke();ctx.font='34px system-ui';ctx.fillText(g.icon,x-18,y+4);ctx.fillStyle='rgba(255,255,255,.72)';ctx.font='700 13px system-ui';ctx.fillText(`${g.name} ${g.stock}`,x-34,y+30);
    if(g.stock<=3){ctx.fillStyle='#ff8da1';ctx.font='900 12px system-ui';ctx.fillText('缺货预警',x-30,y-42)}
    ctx.restore();
  });
- // counter
  ctx.save();const cg=ctx.createLinearGradient(650,250,880,420);cg.addColorStop(0,'#7c3f62');cg.addColorStop(1,'#3a1d35');ctx.fillStyle=cg;round(650,286,230,112,18);ctx.fill();ctx.strokeStyle='rgba(255,224,138,.35)';ctx.stroke();ctx.fillStyle='#ffe08a';ctx.font='900 18px system-ui';ctx.fillText('CASHIER',714,326);ctx.font='30px system-ui';ctx.fillText('💳',742,365);ctx.restore();
- // queue path
  ctx.strokeStyle='rgba(255,255,255,.08)';ctx.setLineDash([8,10]);ctx.beginPath();ctx.moveTo(480,520);ctx.quadraticCurveTo(560,430,690,342);ctx.stroke();ctx.setLineDash([]);
- // customers
- for(const c of state.customers){drawPerson(c.x,c.y,c.color,c===state.serving,c)}
- // floaters
+ for(const c of state.customers)drawPerson(c.x,c.y,c.color,c===state.serving,c);
  for(let i=state.floater.length-1;i>=0;i--){const f=state.floater[i];f.y-=.7;f.life-=.018;ctx.globalAlpha=Math.max(0,f.life);ctx.fillStyle=f.color;ctx.font='900 18px system-ui';ctx.fillText(f.text,f.x,f.y);if(f.life<=0)state.floater.splice(i,1)}ctx.globalAlpha=1;
  if(state.paused){ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='900 42px system-ui';ctx.textAlign='center';ctx.fillText('已暂停',W/2,H/2);ctx.textAlign='left'}
 }
-function drawPerson(x,y,color,active,c){ctx.save();ctx.translate(x,y);if(active){ctx.shadowColor='#ffe08a';ctx.shadowBlur=18}ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,-18,11,0,Math.PI*2);ctx.fill();ctx.fillStyle='rgba(255,255,255,.86)';round(-10,-8,20,27,8);ctx.fill();ctx.fillStyle='#241326';ctx.fillRect(-8,17,6,12);ctx.fillRect(3,17,6,12);if(active){ctx.fillStyle='#ffe08a';ctx.font='16px system-ui';ctx.fillText('💰',-8,-32)}
- if(c&&(c.state==='queue'||c.state==='shop')){const ratio=Math.max(0,c.patience/(c.maxPatience||28));ctx.shadowBlur=0;ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(-15,-39,30,4);ctx.fillStyle=ratio>.45?'#7ee787':ratio>.22?'#ffe08a':'#ff8da1';ctx.fillRect(-15,-39,30*ratio,4)}
+function drawPerson(x,y,color,active,c){ctx.save();ctx.translate(x,y);if(active){ctx.shadowColor='#ffe08a';ctx.shadowBlur=18}ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,-18,11,0,Math.PI*2);ctx.fill();ctx.fillStyle='rgba(255,255,255,.86)';round(-10,-8,20,27,8);ctx.fill();ctx.fillStyle='#241326';ctx.fillRect(-8,17,6,12);ctx.fillRect(3,17,6,12);ctx.font='15px system-ui';ctx.fillText(c?.icon||'🙂',-8,-31);if(active){ctx.fillStyle='#ffe08a';ctx.font='15px system-ui';ctx.fillText('💰',10,-30)}
+ if(c&&(c.state==='queue'||c.state==='shop')){const ratio=Math.max(0,c.patience/(c.maxPatience||28));ctx.shadowBlur=0;ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(-15,-42,30,4);ctx.fillStyle=ratio>.45?'#7ee787':ratio>.22?'#ffe08a':'#ff8da1';ctx.fillRect(-15,-42,30*ratio,4)}
  ctx.restore()}
 function round(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
 function beep(f,d=.08,type='sine',v=.04){if(muted)return;try{const A=window.__martAudio||(window.__martAudio=new(AudioContext||webkitAudioContext)());const o=A.createOscillator(),g=A.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,A.currentTime);g.gain.exponentialRampToValueAtTime(.001,A.currentTime+d);o.connect(g).connect(A.destination);o.start();o.stop(A.currentTime+d)}catch(e){}}
-let last=performance.now();function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;update(dt);draw();requestAnimationFrame(loop)}
+let last=performance.now();function loop(t){const raw=Math.min(.05,(t-last)/1000);last=t;update(raw);draw();frameEMA+=(raw*1000-frameEMA)*.05;if(++fpsTick%30===0)$('fps').textContent=`${Math.round(1000/frameEMA)} FPS`;requestAnimationFrame(loop)}
 $('btnCheckout').onclick=checkout;$('btnPause').onclick=()=>{if(state?.running){state.paused=!state.paused;updateHud()}};
 $('btnSpeed').onclick=()=>{speedMul=speedMul===1?2:1;updateHud()};
 $('btnSound').onclick=()=>{muted=!muted;localStorage.setItem('qilu-game-muted',muted?'1':'0');updateHud();if(!muted)beep(660,.08)};
 $('btnFs').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen?.();else document.documentElement.requestFullscreen?.().catch(()=>{})};
-$('mStart').onclick=()=>{if(state.ended){nextDay()}else{state.running=true;$('overlay').classList.remove('show')}};
-$('mRestart').onclick=restart;
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));beep(560,.06,'triangle',.04)});
+$('mStart').onclick=()=>{if(menuOpen)startFromMenu();else nextRun()};
+$('mSwitch').onclick=showMenu;$('mRestart').onclick=restart;
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state?.running&&!state.ended)state.paused=true});
 window.addEventListener('keydown',e=>{
  if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
  if(e.code==='Space'){e.preventDefault();checkout()}
@@ -223,7 +260,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyM')$('btnSound').click();
  if(e.code==='KeyF')$('btnFs').click();
 });
-GOODS.forEach(g=>g.stock=12);newDay();requestAnimationFrame(loop);
+fitCanvas();buildBackground();GOODS.forEach(g=>{g.stock=12;g.reserved=0});newDay(1);showMenu();requestAnimationFrame(loop);
 })();
 </script>
 </body>
