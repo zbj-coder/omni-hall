@@ -181,6 +181,10 @@ const MIME = {
   '.wasm': 'application/wasm',
   '.mp3': 'audio/mpeg',
   '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
+  '.webp': 'image/webp',
+  '.ttf': 'font/ttf',
   '.txt': 'text/plain; charset=utf-8'
 };
 
@@ -208,6 +212,8 @@ function injectionTagsFor(filePath) {
   const tags = [];
   const isHtml = /\.html?$/i.test(filePath);
   if (!isHtml) return tags;
+  // 第三方完整静态游戏包保持原始运行环境，不注入主站账号/存档脚本。
+  if (/(?:^|[\\/])apps[\\/]kunlun-badminton[\\/]/.test(filePath)) return tags;
   tags.push(ERROR_REPORT_TAG);
   if (/(?:^|[\\/])index\.html$/i.test(filePath)) {
     tags.push(HOME_AUTH_TAG);
@@ -271,7 +277,10 @@ function serveStatic(req, res, pathname) {
   }
   let relative = decodeURIComponent(pathname);
   if (relative === '/') relative = '/index.html';
-  const filePath = path.normalize(path.join(PUBLIC_DIR, relative));
+  let filePath = path.normalize(path.join(PUBLIC_DIR, relative));
+  if (filePath.startsWith(PUBLIC_DIR) && fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+    filePath = path.join(filePath, 'index.html');
+  }
   if (!filePath.startsWith(PUBLIC_DIR)) {
     res.writeHead(403, securityHeaders(req));
     res.end('Forbidden');

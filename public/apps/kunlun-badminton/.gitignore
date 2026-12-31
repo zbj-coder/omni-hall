@@ -1,0 +1,24 @@
+node_modules/
+.prompts/
+*.log
+*.out
+*.rc
+.DS_Store
+dist-cf/
+.wrangler/
+server/players_db.json
+.prompts/*.log
+.prompts/*.rc
+.prompts/*.out
+
+# Local environment and secrets
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+
+# Local v3.1 screenshots
+/verify/v31_desktop_doubles.png
+/verify/v31_mobile_doubles.png
+/verify/v31_mobile_home.png
+/verify/v31_tablet980_doubles.png

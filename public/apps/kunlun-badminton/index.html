@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#061a2d">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="昆仑羽刃">
+  <title>昆仑羽刃 — 3D 羽毛球竞技</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%8F%B8%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas" aria-label="羽毛球 3D 赛场"></canvas>
+
+    <div id="danmaku-layer" class="danmaku-layer" aria-hidden="true"></div>
+    <div id="hud-easter-banner" class="hud-easter-banner" hidden role="status" aria-live="polite"></div>
+    <aside id="chat-drawer" class="chat-pane" hidden aria-label="房间聊天室">
+      <header>房间聊天室<button id="chat-close-btn" type="button" aria-label="关闭聊天室">✕</button></header>
+      <div id="chat-messages" role="log"></div>
+      <div id="chat-quick-bar" class="chat-quick"></div>
+      <form>
+        <input id="chat-input" type="text" maxlength="60" placeholder="发弹幕 / 聊天..." autocomplete="off" aria-label="聊天内容">
+        <button id="chat-send-btn" type="submit">发送</button>
+      </form>
+    </aside>
+    <section id="spectator-danmaku-bar" class="chat-pane" hidden aria-label="观众弹幕">
+      <div class="chat-quick"></div>
+      <form>
+        <input id="spec-chat-input" type="text" maxlength="60" placeholder="发观众弹幕..." autocomplete="off" aria-label="观众弹幕内容">
+        <button type="submit">发送</button>
+      </form>
+    </section>
+
+    <!-- 局内极简顶部 HUD -->
+    <header id="hud" class="hud" hidden>
+      <div class="hud-score">
+        <span class="hud-side hud-side-near">
+          <i class="serve-dot" id="hud-serve-near" aria-hidden="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.7c-1.15 0-2-.62-2.1-1.45L4.1 4.2l2.3 1.05L8 2.1l1.6 3.15L11.9 4.2l-1.8 8.05c-.1.83-.95 1.45-2.1 1.45Z" fill="currentColor"/><path d="M5.9 12.2h4.2l-.7 1.9H6.6l-.7-1.9Z" fill="currentColor"/><path d="M8 4.3v7.5M5.2 5.1 8 11.4M10.8 5.1 8 11.4" stroke="#0b1e2c" stroke-width=".65" stroke-linecap="round" opacity=".6"/></svg></i>
+          <i class="hud-flag" id="hud-near-flag" aria-hidden="true"></i>
+          <span id="hud-name-near" class="hud-name">我方</span>
+          <strong id="hud-score-near">0</strong>
+        </span>
+        <span class="hud-vs">:</span>
+        <span class="hud-side hud-side-far">
+          <strong id="hud-score-far">0</strong>
+          <span id="hud-name-far" class="hud-name">对手</span>
+          <i class="hud-flag" id="hud-far-flag" aria-hidden="true"></i>
+          <i class="serve-dot" id="hud-serve-far" aria-hidden="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.7c-1.15 0-2-.62-2.1-1.45L4.1 4.2l2.3 1.05L8 2.1l1.6 3.15L11.9 4.2l-1.8 8.05c-.1.83-.95 1.45-2.1 1.45Z" fill="currentColor"/><path d="M5.9 12.2h4.2l-.7 1.9H6.6l-.7-1.9Z" fill="currentColor"/><path d="M8 4.3v7.5M5.2 5.1 8 11.4M10.8 5.1 8 11.4" stroke="#0b1e2c" stroke-width=".65" stroke-linecap="round" opacity=".6"/></svg></i>
+        </span>
+      </div>
+      <div id="hud-point-banner" class="hud-point-banner" hidden role="status" aria-live="polite">MATCH POINT</div>
+      <div class="hud-meta">
+        <span id="hud-rally" class="hud-chip" title="多拍计数">0 拍</span>
+        <span id="hud-ping" class="hud-chip hud-ping" hidden>-- ms</span>
+        <span id="hud-spectator-badge" class="hud-chip hud-spectator-badge" hidden>观战中</span>
+      </div>
+      <div class="hud-actions">
+        <button id="hud-danmaku-btn" class="hud-icon-btn hud-danmaku-btn" type="button" aria-label="弹幕开关" title="弹幕开关" aria-pressed="true">弹</button>
+        <button id="hud-chat-btn" class="hud-icon-btn hud-chat-btn" type="button" aria-label="聊天室" title="聊天室" aria-expanded="false" aria-controls="chat-drawer">聊<span id="hud-chat-unread" class="hud-chat-unread" hidden>0</span></button>
+        <button id="hud-mute-btn" class="hud-icon-btn" type="button" aria-label="静音开关" title="静音开关"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 3 9 3 15 6 15 11 19 11 5"></polygon><path d="M15.5 8.5a5 5 0 0 1 0 7"></path><path d="M18.5 5.5a9 9 0 0 1 0 13"></path></svg></button>
+        <button id="hud-bgm-btn" class="hud-icon-btn" type="button" aria-label="背景音乐开关" title="背景音乐">♪</button>
+        <button id="hud-emote-btn" class="hud-icon-btn" type="button" aria-label="快捷表情" title="快捷表情" aria-haspopup="menu" aria-expanded="false">💬</button>
+        <button id="btn-camera" class="hud-camera-btn" type="button" aria-label="切换镜头机位" title="切换镜头机位">机位·背视</button>
+        <button id="btn-fullscreen" class="hud-icon-btn hud-fullscreen-btn" type="button" aria-label="进入全屏" title="进入全屏" aria-pressed="false"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg></button>
+        <button id="hud-settings-btn" class="hud-icon-btn" type="button" aria-label="操控设置" title="操控设置">⚙</button>
+        <button id="hud-exit-btn" class="hud-icon-btn" type="button" aria-label="退出比赛" title="退出比赛">✕</button>
+      </div>
+      <div id="hud-bars" class="hud-bars">
+        <div class="hud-bar hud-bar-stamina" title="体力">
+          <span class="hud-bar-tag">体力</span>
+          <div class="hud-bar-track"><div id="hud-stamina-fill" class="hud-bar-fill" style="width:100%"></div></div>
+        </div>
+        <div class="hud-bar hud-bar-energy" title="能量满 100% 时，当前选手的招牌打法键自动流金进化为专属必杀技！">
+          <span class="hud-bar-tag">羽刃</span>
+          <div class="hud-bar-track"><div id="hud-energy-fill" class="hud-bar-fill" style="width:0%"></div></div>
+          <span id="hud-energy-label" class="hud-bar-label">0%</span>
+        </div>
+        <div class="hud-bar hud-bar-stamina hud-bar-stamina-far" title="对手体力">
+          <div class="hud-bar-track"><div id="hud-stamina-far-fill" class="hud-bar-fill" style="width:100%"></div></div>
+          <span class="hud-bar-tag">对手</span>
+        </div>
+        <span id="hud-mode-badge" class="hud-chip hud-mode-badge" hidden></span>
+      </div>
+    </header>
+
+    <!-- v2.0 实时击球球速测速仪（右上角 HUD 下方安全区，默认 hidden） -->
+    <div id="hud-speed-radar" class="hud-speed-radar" hidden aria-live="polite">
+      <strong id="hud-speed-value" class="hud-speed-value">0</strong>
+      <span class="hud-speed-unit">km/h</span>
+      <span id="hud-speed-tag" class="hud-speed-tag">CLEAR</span>
+    </div>
+
+    <!-- v3.1 局内轻量战术条：羽毛球耐久 / 发球战术 / 双打战术（贴 HUD 左下安全区，默认 hidden） -->
+    <div id="hud-tactic-strip" class="hud-tactic-strip" hidden>
+      <span id="hud-shuttle-durability" class="hud-shuttle-durability" title="羽毛球耐久度" role="status" aria-live="polite">
+        <span class="shuttle-icon" aria-hidden="true">🪶</span>
+        <strong id="hud-shuttle-durability-val">100%</strong>
+        <em id="hud-shuttle-frayed-tag" class="hud-frayed-tag">呲毛</em>
+      </span>
+      <button id="btn-game-speed" class="tactic-btn tactic-btn-speed" type="button" title="点击切换对局速率（当前 0.9x）" aria-label="对局速率 0.9x">⚡ 0.9x</button>
+      <button id="btn-serve-tactic" class="tactic-btn" type="button" hidden title="切换发球战术">
+        <span id="btn-serve-tactic-label" class="tactic-btn-label">发网前短球</span>
+      </button>
+      <button id="btn-doubles-tactic" class="tactic-btn tactic-btn-doubles" type="button" hidden title="切换双打战术">
+        <span id="btn-doubles-tactic-label" class="tactic-btn-label">自动轮转</span>
+      </button>
+    </div>
+
+    <!-- v1.5 网络重连状态提示条（居中悬浮于 HUD 下方，不遮挡球场与操控） -->
+    <div id="hud-reconnect-banner" class="reconnect-banner" hidden role="status" aria-live="polite"></div>
+
+    <!-- v1.8 机位切换微提示（HUD 左下轻浮，pointer-events 穿透不挡操作） -->
+    <div id="camera-mode-toast" class="camera-mode-toast" hidden aria-live="polite"></div>
+
+    <!-- 中央轻量浮字播报 -->
+    <div id="announcement" class="announcement" aria-live="polite"></div>
+    <div id="hit-feedback" class="hit-feedback" aria-live="polite"></div>
+
+    <!-- v1.4 快捷表情弹窗条与浮动气泡 -->
+    <div id="emote-picker" class="emote-picker" role="menu" aria-label="快捷表情" hidden>
+      <button class="emote-option" type="button" data-emote="nice" role="menuitem">👏 好球!</button>
+      <button class="emote-option" type="button" data-emote="steady" role="menuitem">💪 稳住!</button>
+      <button class="emote-option" type="button" data-emote="again" role="menuitem">🔁 再来!</button>
+      <button class="emote-option" type="button" data-emote="fire" role="menuitem">🔥 燃起来!</button>
+    </div>
+    <div id="emote-bubble-near" class="emote-bubble emote-bubble-near" hidden></div>
+    <div id="emote-bubble-far" class="emote-bubble emote-bubble-far" hidden></div>
+
+    <!-- v1.4 15 秒交互式新手引导浮层（默认隐藏，仅跳过按钮可点击） -->
+    <div id="tutorial-overlay" class="tutorial-overlay" hidden>
+      <div class="tutorial-card">
+        <div class="tutorial-head">
+          <span id="tutorial-step" class="tutorial-step">第 1 / 3 步</span>
+          <button id="tutorial-skip-btn" class="tutorial-skip-btn" type="button">跳过引导</button>
+        </div>
+        <h3 id="tutorial-title" class="tutorial-title">走位移动</h3>
+        <p id="tutorial-desc" class="tutorial-desc">拖动摇杆、划屏或按 WASD，移动到接球位置。</p>
+        <div class="tutorial-progress-track"><div id="tutorial-progress" class="tutorial-progress-fill" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <!-- v1.9 赛事转播风精彩回放浮层（默认隐藏，点击任意处跳过） -->
+    <div id="replay-overlay" class="replay-overlay" hidden role="status" aria-live="polite" aria-label="精彩回放">
+      <div class="replay-top-left">
+        <div class="replay-badge">
+          <span class="replay-live-dot" aria-hidden="true">●</span>
+          <span id="replay-badge-rate" class="replay-badge-rate">REPLAY · 0.35x</span>
+        </div>
+        <div id="replay-speed-tag" class="replay-speed-tag" hidden>348 km/h · SMASH 重杀</div>
+      </div>
+      <div id="replay-skip-hint" class="replay-skip-hint">点击屏幕 / SPACE 跳过</div>
+    </div>
+
+    <!-- 首页 -->
+    <section id="home-screen" class="screen home-screen">
+      <div class="home-glow" aria-hidden="true"></div>
+      <div class="home-inner">
+        <div class="brand">
+          <div class="brand-kicker">KUNLUN BLADE 3D · 极速竞技</div>
+          <h1 class="brand-title">昆仑羽刃</h1>
+          <p class="brand-sub">3D 极速羽球竞技</p>
+        </div>
+
+        <div class="panel">
+          <div id="home-invite-banner" class="home-invite-banner" hidden role="region" aria-label="好友房间邀请">
+            <div class="invite-banner-head">
+              <span class="invite-banner-badge">好友对战邀请</span>
+              <span class="invite-banner-title">房间 <strong id="home-invite-code">------</strong></span>
+            </div>
+            <div class="invite-banner-actions">
+              <button id="btn-invite-join" class="btn-invite-join" type="button">立即加入房间</button>
+              <button id="btn-invite-spectate" class="btn-invite-spectate" type="button">观战</button>
+            </div>
+            <div id="home-invite-status" class="invite-banner-status" hidden role="status" aria-live="polite"></div>
+          </div>
+          <div id="home-auth-bar" class="home-auth-bar">
+            <button id="btn-online-presence" type="button" aria-haspopup="dialog">
+              <i class="online-dot"></i>在线 <span id="home-online-count">1</span> 人
+              <b id="home-presence-unread" class="social-count" hidden></b>
+            </button>
+            <span id="home-auth-info" class="home-auth-info">联机账号：未登录（单机免登录）</span>
+            <span id="home-auth-actions" class="home-auth-actions">
+              <button id="btn-auth-open" class="auth-bar-btn" type="button">登录 / 注册</button>
+              <button id="btn-auth-logout" class="auth-bar-btn auth-bar-btn-logout" type="button" hidden>退出</button>
+            </span>
+          </div>
+
+          <div id="match-format-switch" class="match-format-switch" role="radiogroup" aria-label="比赛赛制">
+            <button id="format-singles-btn" class="format-btn is-selected" type="button" data-format="singles" role="radio" aria-checked="true">单打 1v1</button>
+            <button id="format-doubles-btn" class="format-btn" type="button" data-format="doubles" role="radio" aria-checked="false">双打 2v2</button>
+          </div>
+
+          <div class="match-actions">
+            <button id="start-single-btn" class="btn btn-primary" type="button">开始对战</button>
+            <button id="online-entry" class="btn btn-emerald" type="button">联机竞技</button>
+          </div>
+
+          <div id="home-speed-control" class="home-speed-card" role="group" aria-label="对局速率">
+            <div class="speed-card-head">
+              <span class="speed-card-title">对局速率</span>
+              <span id="home-speed-value" class="speed-card-value">0.9x · 默认</span>
+            </div>
+            <div id="home-speed-row" class="speed-segment-row" role="radiogroup" aria-label="选择对局速率">
+              <button class="speed-seg-btn" type="button" data-game-speed="0.7" role="radio" aria-checked="false">0.7x</button>
+              <button class="speed-seg-btn" type="button" data-game-speed="0.8" role="radio" aria-checked="false">0.8x</button>
+              <button class="speed-seg-btn is-selected" type="button" data-game-speed="0.9" role="radio" aria-checked="true">0.9x</button>
+              <button class="speed-seg-btn" type="button" data-game-speed="1.0" role="radio" aria-checked="false">1.0x</button>
+              <button class="speed-seg-btn" type="button" data-game-speed="1.1" role="radio" aria-checked="false">1.1x</button>
+              <button class="speed-seg-btn" type="button" data-game-speed="1.2" role="radio" aria-checked="false">1.2x</button>
+            </div>
+          </div>
+
+          <div id="profile-banner" class="profile-banner">
+            <div class="profile-banner-head">
+              <span class="profile-banner-kicker">生涯段位</span>
+              <strong id="profile-rank-name" class="profile-rank-name">青铜</strong>
+            </div>
+            <div class="profile-banner-stats">
+              <span><em>胜场</em><strong id="profile-wins">0</strong></span>
+              <span><em>连胜</em><strong id="profile-streak">0</strong></span>
+              <span><em>完美</em><strong id="profile-perfects">0</strong></span>
+              <span><em>最长多拍</em><strong id="profile-longest-rally">0</strong></span>
+            </div>
+          </div>
+
+          <label class="field-label" for="nickname-input">选手昵称</label>
+          <input id="nickname-input" class="text-input" type="text" maxlength="12" placeholder="输入你的昵称" autocomplete="off" value="昆仑球手">
+
+          <div class="section-head section-head-loadout">
+            <span class="section-title">选手与球拍</span>
+            <span class="section-tag">四维属性</span>
+          </div>
+          <div id="character-grid" class="loadout-grid loadout-grid-characters" role="radiogroup" aria-label="选择选手"></div>
+
+          <div id="racket-grid" class="loadout-grid" role="radiogroup" aria-label="选择球拍"></div>
+          <div id="character-stats" class="character-stats" data-character="xulei" aria-live="polite">
+            <strong class="stats-heading">实战综合属性（人物 + 球拍）</strong>
+            <div class="character-stats-head">
+              <div class="character-stats-identity">
+                <strong id="character-stats-name">徐磊</strong>
+                <span id="character-stats-hand" class="hand-badge">右手持拍</span>
+              </div>
+              <span id="character-stats-title" class="character-stats-title">重杀型</span>
+            </div>
+            <div class="attr-list">
+              <div class="attr-row" data-attr="power">
+                <span class="attr-label">力量</span>
+                <div class="attr-track"><div id="attr-power-fill" class="attr-fill" style="width:92%"></div></div>
+                <strong id="attr-power-val" class="attr-val">92</strong>
+              </div>
+              <div class="attr-row" data-attr="speed">
+                <span class="attr-label">速度</span>
+                <div class="attr-track"><div id="attr-speed-fill" class="attr-fill" style="width:78%"></div></div>
+                <strong id="attr-speed-val" class="attr-val">78</strong>
+              </div>
+              <div class="attr-row" data-attr="stamina">
+                <span class="attr-label">耐力</span>
+                <div class="attr-track"><div id="attr-stamina-fill" class="attr-fill" style="width:80%"></div></div>
+                <strong id="attr-stamina-val" class="attr-val">80</strong>
+              </div>
+              <div class="attr-row" data-attr="technique">
+                <span class="attr-label">技巧</span>
+                <div class="attr-track"><div id="attr-technique-fill" class="attr-fill" style="width:82%"></div></div>
+                <strong id="attr-technique-val" class="attr-val">82</strong>
+              </div>
+            </div>
+            <strong id="burst-preview"></strong>
+            <p class="burst-tip">能量满 100% 时，当前选手的招牌打法键自动流金进化为专属必杀技！</p>
+          </div>
+
+          <div id="teammate-selector" class="teammate-selector" hidden>
+            <div class="teammate-head">
+              <span class="teammate-label">双打搭档</span>
+              <strong id="teammate-summary" class="teammate-summary">徐磊 + 李岩</strong>
+            </div>
+            <div id="teammate-grid" class="teammate-grid" role="radiogroup" aria-label="选择双打搭档"></div>
+          </div>
+
+          <div class="section-head">
+            <span class="section-title">单机挑战</span>
+            <span class="section-tag">4 档 AI</span>
+          </div>
+          <div id="difficulty-grid" class="difficulty-grid" role="radiogroup" aria-label="AI 难度">
+            <button class="diff-card" type="button" data-difficulty="rookie" role="radio" aria-checked="false">
+              <span class="diff-level">01</span><strong>新秀</strong><small>轻松上手</small>
+            </button>
+            <button class="diff-card is-selected" type="button" data-difficulty="club" role="radio" aria-checked="true">
+              <span class="diff-level">02</span><strong>社团</strong><small>稳健对抗</small>
+            </button>
+            <button class="diff-card" type="button" data-difficulty="provincial" role="radio" aria-checked="false">
+              <span class="diff-level">03</span><strong>省队</strong><small>高速压迫</small>
+            </button>
+            <button class="diff-card" type="button" data-difficulty="master" role="radio" aria-checked="false">
+              <span class="diff-level">04</span><strong>宗师</strong><small>极限反应</small>
+            </button>
+          </div>
+          <div id="mode-actions" class="mode-actions">
+            <button id="start-tournament-btn" class="btn btn-outline" type="button">🏆 锦标赛</button>
+            <button id="start-training-btn" class="btn btn-outline" type="button">🛡 接杀特训</button>
+            <button id="start-daily-btn" class="btn btn-outline" type="button">📅 每日挑战</button>
+          </div>
+
+          <div class="section-head section-head-online">
+            <span class="section-title">联机竞技</span>
+            <span class="section-tag">实时同步</span>
+          </div>
+          <div class="online-actions">
+            <button id="create-room-btn" class="btn btn-emerald" type="button">创建好友房</button>
+            <button id="quick-match-btn" class="btn btn-ghost" type="button">快速匹配</button>
+          </div>
+          <div class="join-row">
+            <input id="room-input" class="text-input room-input" type="text" maxlength="12" placeholder="输入 6 位房间号" autocomplete="off" inputmode="text">
+            <button id="join-room-btn" class="btn btn-outline" type="button">加入</button>
+            <button id="spectate-room-btn" class="btn btn-ghost" type="button">观战</button>
+          </div>
+          <div id="room-url-hint" class="room-hint" hidden>
+            <span id="room-url-text"></span>
+            <button id="quick-join-btn" class="link-btn" type="button">一键加入</button>
+          </div>
+          <button id="home-settings-btn" class="btn btn-ghost btn-block btn-settings-entry" type="button">⚙ 操控与手感设置</button>
+        </div>
+        <div class="home-footer">11 分制 · 领先 2 分获胜 · 15 分封顶</div>
+      </div>
+    </section>
+
+    <!-- 等房弹窗 -->
+    <div id="waiting-modal" class="modal" hidden>
+      <div class="modal-card">
+        <div class="modal-kicker" id="waiting-kicker">好友房间</div>
+        <h2 id="waiting-title">等待对手加入</h2>
+        <p id="waiting-status" class="modal-status">将房间码发送给好友，双端即刻开战</p>
+        <div id="waiting-code-box" class="room-code-box">
+          <span class="room-code-label">房间号</span>
+          <strong id="waiting-room-code">------</strong>
+        </div>
+        <div id="waiting-link-box" class="invite-link-box" hidden>
+          <input id="waiting-invite-url" class="text-input invite-input" type="text" readonly>
+          <button id="copy-invite-btn" class="btn btn-outline btn-small" type="button">复制链接</button>
+          <button id="copy-spectate-btn" class="btn btn-ghost btn-small" type="button">观战链接</button>
+        </div>
+        <button id="waiting-friends" class="btn btn-outline btn-block" hidden>邀请在线球友</button>
+        <button id="cancel-wait-btn" class="btn btn-ghost btn-block" type="button">取消</button>
+      </div>
+    </div>
+
+    <dialog id="lobby-chat-modal" aria-labelledby="social-title">
+      <header>
+        <strong id="social-title">在线球友 · <span id="social-total">1</span> 人</strong>
+        <button id="social-close" aria-label="关闭聊天">✕</button>
+      </header>
+      <nav>
+        <button id="social-public">大厅公聊 <b class="social-count" hidden></b></button>
+        <button id="social-people">在线球友 (<span id="social-size">1</span>) <b class="social-count" hidden></b></button>
+      </nav>
+      <div id="social-peer" hidden>
+        <button id="social-back">← 返回</button>
+        <i class="online-dot"></i><strong></strong>
+        <button id="social-invite">约战邀请</button>
+      </div>
+      <div id="social-feed" role="log"></div>
+      <div id="social-tip" role="status" hidden></div>
+      <form id="social-form">
+        <input class="text-input" id="social-input" aria-label="聊天内容" placeholder="说点什么…" maxlength="120" autocomplete="off">
+        <button>发送</button>
+      </form>
+    </dialog>
+
+    <!-- v3.1 轻量联机账号弹窗 -->
+    <div id="auth-modal" class="modal auth-modal" hidden role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+      <div class="modal-card auth-card">
+        <div class="auth-head">
+          <div class="auth-heading">
+            <div class="modal-kicker">KUNLUN ACCOUNT</div>
+            <h2 id="auth-modal-title">联机账号</h2>
+          </div>
+          <button id="auth-close-btn" class="auth-close-btn" type="button" aria-label="关闭">✕</button>
+        </div>
+        <p id="auth-hint" class="auth-hint" hidden></p>
+        <div class="auth-tabs" role="tablist" aria-label="账号操作">
+          <button id="auth-tab-login" class="auth-tab is-active" type="button" role="tab" aria-selected="true">登录</button>
+          <button id="auth-tab-register" class="auth-tab" type="button" role="tab" aria-selected="false">注册新账号</button>
+        </div>
+        <form id="auth-form" class="auth-form" novalidate>
+          <label class="field-label" for="auth-name-input">姓名 / 昵称</label>
+          <input id="auth-name-input" class="text-input" type="text" maxlength="16" placeholder="输入联机昵称" autocomplete="username">
+          <label class="field-label" for="auth-password-input">简单密码</label>
+          <input id="auth-password-input" class="text-input" type="password" minlength="4" placeholder="至少 4 位密码" autocomplete="current-password">
+          <div id="auth-error-msg" class="auth-error-msg" role="alert" hidden></div>
+          <button id="auth-submit-btn" class="btn btn-primary btn-block" type="submit">登录</button>
+          <div class="auth-footer-actions">
+            <button id="auth-switch-mode-btn" class="auth-switch-link" type="button">还没有账号？注册新账号</button>
+            <button id="auth-skip-btn" class="auth-skip-btn" type="button" hidden>先逛逛（暂不登录）</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 操控与手感设置弹窗 -->
+    <div id="settings-modal" class="modal settings-modal" hidden role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+      <div class="modal-card settings-card" style="text-align: left;">
+        <div class="modal-kicker">CONTROL SETTINGS</div>
+        <h2 id="settings-modal-title">操控与手感设置</h2>
+        <p class="modal-status">按习惯调整出拍方式、灵敏度与辅助反馈</p>
+
+        <div class="setting-group setting-group-speed">
+          <div class="setting-row-head">
+            <span class="field-label">对局速率</span>
+            <span id="setting-speed-val">0.9x</span>
+          </div>
+          <div id="setting-speed-row" class="speed-segment-row" role="radiogroup" aria-label="对局速率">
+            <button class="speed-seg-btn" type="button" data-game-speed="0.7" role="radio" aria-checked="false">0.7x</button>
+            <button class="speed-seg-btn" type="button" data-game-speed="0.8" role="radio" aria-checked="false">0.8x</button>
+            <button class="speed-seg-btn is-selected" type="button" data-game-speed="0.9" role="radio" aria-checked="true">0.9x</button>
+            <button class="speed-seg-btn" type="button" data-game-speed="1.0" role="radio" aria-checked="false">1.0x</button>
+            <button class="speed-seg-btn" type="button" data-game-speed="1.1" role="radio" aria-checked="false">1.1x</button>
+            <button class="speed-seg-btn" type="button" data-game-speed="1.2" role="radio" aria-checked="false">1.2x</button>
+          </div>
+          <p id="setting-speed-note" class="setting-speed-note" hidden></p>
+        </div>
+
+        <div class="setting-group">
+          <div class="field-label">操控模式</div>
+          <div class="setting-btn-row" role="group" aria-label="操控模式">
+            <button class="btn btn-ghost is-selected" type="button" data-setting-control="dual" aria-pressed="true">经典双控</button>
+            <button class="btn btn-ghost" type="button" data-setting-control="onehand" aria-pressed="false">单手拇指划屏</button>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <div class="field-label">左右手布局</div>
+          <div class="setting-btn-row" role="group" aria-label="左右手布局">
+            <button class="btn btn-ghost is-selected" type="button" data-setting-hand="right" aria-pressed="true">右手出拍</button>
+            <button class="btn btn-ghost" type="button" data-setting-hand="left" aria-pressed="false">左手镜像</button>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-row-head">
+            <label class="field-label" for="setting-sensitivity">摇杆灵敏度</label>
+            <span id="setting-sensitivity-val">1.0x</span>
+          </div>
+          <input id="setting-sensitivity" class="setting-range" type="range" min="0.7" max="1.5" step="0.1" value="1.0">
+        </div>
+
+        <div class="setting-group setting-group-camera">
+          <div class="field-label">镜头机位</div>
+          <div class="setting-btn-row camera-mode-row" role="group" aria-label="镜头机位">
+            <button class="btn btn-ghost is-active" type="button" data-camera-mode="behind" aria-pressed="true">背视</button>
+            <button class="btn btn-ghost" type="button" data-camera-mode="broadcast" aria-pressed="false">转播</button>
+            <button class="btn btn-ghost" type="button" data-camera-mode="low" aria-pressed="false">贴地</button>
+            <button class="btn btn-ghost" type="button" data-camera-mode="sideline" aria-pressed="false">侧视</button>
+          </div>
+        </div>
+
+        <div class="setting-group setting-group-theme">
+          <div class="field-label">球馆主题</div>
+          <div class="setting-btn-row" role="group" aria-label="球馆主题">
+            <button class="btn btn-ghost is-selected" type="button" data-setting-theme="open" aria-pressed="true"><i class="theme-dot theme-dot-open" aria-hidden="true"></i>公开赛馆</button>
+            <button class="btn btn-ghost" type="button" data-setting-theme="neon" aria-pressed="false"><i class="theme-dot theme-dot-neon" aria-hidden="true"></i>东京霓虹</button>
+            <button class="btn btn-ghost" type="button" data-setting-theme="campus" aria-pressed="false"><i class="theme-dot theme-dot-campus" aria-hidden="true"></i>校园木馆</button>
+          </div>
+        </div>
+
+        <div class="setting-group setting-toggles">
+          <label class="setting-toggle"><span>智能走位微吸附</span><input id="setting-soft-assist" type="checkbox" checked></label>
+          <label class="setting-toggle"><span>手机震动反馈</span><input id="setting-haptics" type="checkbox" checked></label>
+          <label class="setting-toggle"><span>球馆氛围音乐 (BGM)</span><input id="setting-bgm" type="checkbox" checked></label>
+          <label class="setting-toggle"><span>自动精彩回放</span><input id="setting-auto-replay" type="checkbox" checked></label>
+        </div>
+
+        <button id="replay-tutorial-btn" class="btn btn-ghost btn-block" type="button">重看 15 秒新手引导</button>
+        <button id="close-settings-btn" class="btn btn-primary btn-block" type="button">完成</button>
+      </div>
+    </div>
+
+    <!-- 结算战报 -->
+    <section id="result-screen" class="screen result-screen" hidden>
+      <div class="result-card">
+        <div id="result-kicker" class="result-kicker">MATCH REPORT</div>
+        <h2 id="result-title" class="result-title">胜利</h2>
+        <div id="result-lineup"></div>
+        <div class="result-score">
+          <span id="result-score-near">11</span><i>:</i><span id="result-score-far">8</span>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-item"><strong id="stat-smashes">0</strong><span>重杀</span></div>
+          <div class="stat-item"><strong id="stat-perfects">0</strong><span>完美击球</span></div>
+          <div class="stat-item"><strong id="stat-parries">0</strong><span>极限弹反</span></div>
+          <div class="stat-item"><strong id="stat-longest">0</strong><span>最长多拍</span></div>
+        </div>
+        <div class="stats-grid stats-grid-speed">
+          <div class="stat-item stat-speed"><strong id="stat-avg-speed">0 km/h</strong><span>平均拍速</span></div>
+          <div class="stat-item stat-speed"><strong id="stat-max-speed">0 km/h</strong><span>最高球速</span></div>
+        </div>
+        <div id="result-tactics-panel" class="result-tactics-panel" hidden>
+          <div class="tactics-head">
+            <span class="tactics-title">技战术统计</span>
+            <span id="tactics-mode-tag" class="tactics-mode-tag">单打</span>
+          </div>
+          <div class="tactics-grid">
+            <div class="tactic-item"><strong id="tactic-forehand">0</strong><span>正手得分</span></div>
+            <div class="tactic-item"><strong id="tactic-backhand">0</strong><span>反手得分</span></div>
+            <div class="tactic-item"><strong id="tactic-net">0</strong><span>网前小球</span></div>
+            <div class="tactic-item"><strong id="tactic-feint">0</strong><span>假动作晃骗</span></div>
+            <div class="tactic-item"><strong id="tactic-max-speed">0</strong><span>最高球速 km/h</span></div>
+            <div class="tactic-item"><strong id="tactic-faults">0 / 0 / 0</strong><span>打框 / 换球 / 出界</span></div>
+            <div class="tactic-item"><strong id="tactic-position">--</strong><span>走位精准度</span></div>
+          </div>
+          <div id="result-easter-eggs"></div>
+          <div id="tactics-partner-row" class="tactics-partner-row" hidden>
+            <span class="tactics-partner-label">搭档贡献</span>
+            <strong id="tactics-partner-value">搭档 · 0分</strong>
+          </div>
+        </div>
+        <div id="result-extra" class="result-extra" hidden></div>
+        <div id="result-rally-chart" class="result-rally-chart" hidden></div>
+        <div id="rematch-hint" class="rematch-hint" hidden></div>
+        <div class="result-actions">
+          <button id="next-round-btn" class="btn btn-primary" type="button" hidden>晋级下一轮</button>
+          <button id="rematch-btn" class="btn btn-primary" type="button">再来一局</button>
+          <button id="back-home-btn" class="btn btn-ghost" type="button">返回首页</button>
+          <button id="copy-report-btn" class="btn btn-outline" type="button">复制战绩</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <dialog id="player-editor" aria-labelledby="editor-title">
+    <form id="player-form">
+      <h2 id="editor-title">新增选手</h2>
+      <label>姓名<input name="playerName" maxlength="12" required placeholder="最多 12 字" autofocus></label>
+      <label>流派<select name="templateId"></select></label>
+      <div id="player-attrs"></div>
+      <label>持拍<select name="handedness"><option value="right">右手</option><option value="left">左手</option></select></label>
+      <label>球衣主色<input type="color" name="primaryColor"></label>
+      <label>球衣辅色<input type="color" name="accentColor"></label>
+      <output id="player-error" role="alert"></output>
+      <div class="editor-actions"><button type="button" class="btn btn-ghost" id="editor-close">取消</button>
+        <button class="btn btn-primary">保存选手</button></div>
+    </form>
+  </dialog>
+  <!-- Share the renderer's private VFX instance with match events. -->
+  <script type="importmap">
+    {"scopes":{"./src/renderer.js":{"./src/vfx.js":"./src/ui.js"}}}
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
