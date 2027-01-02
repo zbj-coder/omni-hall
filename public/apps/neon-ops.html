@@ -20755,6 +20755,17 @@
     renderer.setPixelRatio([Math.min(devicePixelRatio || 1, 1.65), 1.15, 0.9][level]);
     renderer.setSize(innerWidth, innerHeight);
     if (bloom) bloom.strength = [0.38, 0.28, 0.18][level];
+    if (typeof sun !== "undefined") {
+      const shadows = level < 2;
+      renderer.shadowMap.enabled = shadows;
+      sun.castShadow = shadows;
+      if (level === 2 && sun.shadow.map) {
+        sun.shadow.map.dispose();
+        sun.shadow.map = null;
+      } else if (shadows && !sun.shadow.map) {
+        sun.shadow.mapSize.set(level === 0 ? 1536 : 1024, level === 0 ? 1536 : 1024);
+      }
+    }
   }
   function applySettings() {
     camera.fov = settings.fov;
@@ -20879,6 +20890,14 @@
     const b = document.createElement("button"); b.className = "tw"; b.textContent = i + 1;
     b.addEventListener("click", () => switchWeapon(i)); touchWeaponBar.appendChild(b);
   }
+  const touchAction = document.createElement("button");
+  touchAction.id = "touchAction";
+  touchAction.textContent = "按住安放 C4";
+  touchAction.style.cssText = "display:none;position:absolute;right:24px;bottom:178px;z-index:14;width:118px;height:58px;border:1px solid rgba(255,215,92,.72);background:rgba(42,28,8,.78);color:#ffe28a;font:900 13px 'Microsoft YaHei';border-radius:14px;box-shadow:0 0 18px rgba(255,180,70,.22);touch-action:none;user-select:none";
+  touchUI.appendChild(touchAction);
+  const setPlantHeld = (v) => { keys.KeyE = v; };
+  touchAction.addEventListener("pointerdown", (e) => { e.preventDefault(); touchAction.setPointerCapture?.(e.pointerId); setPlantHeld(true); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((name) => touchAction.addEventListener(name, () => setPlantHeld(false)));
 
   const gpState = { fireHeld: false, fireEdge: false };
   function applyGamepad(dt) {
@@ -21399,7 +21418,12 @@
     if (e.button === 2) ads = false;
     if (e.button === 0) { firing = false; fireQueued = false; }
   });
-  addEventListener("blur", () => { firing = false; fireQueued = false; ads = false; });
+  addEventListener("blur", () => { firing = false; fireQueued = false; ads = false; keys.KeyE = false; });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden || state !== "playing") return;
+    const demoBlocking = mode === "demo" && typeof DemoMode !== "undefined" && DemoMode && DemoMode.suppressPause && DemoMode.suppressPause();
+    if (!demoBlocking) pauseGame();
+  });
   renderer.domElement.addEventListener("contextmenu", (e) => e.preventDefault());
   document.addEventListener("pointerlockchange", () => {
     locked = document.pointerLockElement === renderer.domElement;
@@ -21834,6 +21858,7 @@
         }
         continue;
       }
+      if (mode === "demo" && typeof DemoMode !== "undefined" && DemoMode && DemoMode.combatActive && !DemoMode.combatActive()) continue;
       const p = e.g.position, to = player.pos.clone().sub(p);
       to.y = 0;
       const dist = Math.max(0.001, to.length());
@@ -21929,7 +21954,7 @@
     AudioSys.tone(180, 0.08, "sawtooth", 0.018, -80);
   }
   function damagePlayer(d, sourcePos) {
-    if (state !== "playing") return;
+    if (state !== "playing" || player.hp <= 0) return;
     player.regen = 0;
     const armorRate = player.armorType === "heavy" ? 0.66 : 0.46;
     const absorbed = Math.min(player.armor, d * armorRate);
@@ -22255,7 +22280,7 @@
     mode = m;
     const mapCfg = buildWorldMap(selectedMapId, { bare: m === "range" || m === "demo" });
     addFeed("地图 · " + mapCfg.name);
-    Object.assign(player, { hp: 100, armor: 50, regen: 0 });
+    Object.assign(player, { hp: 100, armor: 50, regen: 0, armorType: null, helmet: false });
     player.pos.set(0, 1.65, 16);
     yaw = 0;
     pitch = 0;
@@ -22873,6 +22898,12 @@
       setText("objective", ui.objective, objective);
       ui.barWrap.style.display = showBar ? "block" : "none";
       ui.bar.style.width = clamp2(progress * 100, 0, 100) + "%";
+      if (typeof touchAction !== "undefined") {
+        const moving = Math.hypot(player.vel.x, player.vel.z) > 1.2;
+        const canPlant = D.phase === "live" && !D.playerDead && D.bomb && !!siteAt(player.pos) && !moving;
+        touchAction.style.display = canPlant ? "block" : "none";
+        if (!canPlant) keys.KeyE = false;
+      }
       drawMap();
     }
 
@@ -22897,10 +22928,15 @@
       },
       teardown() {
         D.active = false; D.shop = false;
+        keys.KeyE = false;
+        if (typeof touchAction !== "undefined") touchAction.style.display = "none";
         hud.classList.remove("on");
         buy.classList.remove("on");
         removeProps();
         clearDefenders();
+      },
+      combatActive() {
+        return D.active && (D.phase === "live" || D.phase === "planted");
       },
       update(dt) {
         if (!D.active || state !== "playing") return;
@@ -22920,6 +22956,8 @@
       },
       beforeEnd() {
         D.active = false;
+        keys.KeyE = false;
+        if (typeof touchAction !== "undefined") touchAction.style.display = "none";
         hud.classList.remove("on");
         buy.classList.remove("on");
       },
