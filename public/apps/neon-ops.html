@@ -21385,6 +21385,7 @@
     if (e.code === "KeyR") startReload();
     if (e.code.startsWith("Digit")) {
       const n = +e.code.slice(5);
+      if (mode === "demo" && typeof DemoMode !== "undefined" && DemoMode && DemoMode.handleDigit && DemoMode.handleDigit(n)) return;
       const ids = ["pistol", "rifle", "shotgun", "sniper"];
       if (ids[n - 1]) switchWeapon(ids[n - 1]);
     }
@@ -21608,7 +21609,9 @@
     AudioSys.reload();
   }
   function switchWeapon(id) {
-    if (!WEAPONS[id] || id === current) return;
+    if (!WEAPONS[id]) return false;
+    if (mode === "demo" && typeof DemoMode !== "undefined" && DemoMode && DemoMode.ownsWeapon && !DemoMode.ownsWeapon(id)) return false;
+    if (id === current) return true;
     current = id;
     reloadT = 0;
     fireCd = 0.18;
@@ -21617,6 +21620,7 @@
     $("weaponName").textContent = WEAPONS[id].name;
     [...$("slots").children].forEach((s, i) => s.classList.toggle("on", ["pistol", "rifle", "shotgun", "sniper"][i] === id));
     if (typeof touchWeaponBar !== "undefined") [...touchWeaponBar.children].forEach((b, i) => b.classList.toggle("on", ["pistol", "rifle", "shotgun", "sniper"][i] === id));
+    return true;
   }
   function shoot() {
     if (state !== "playing" || (!locked && !isCoarsePointer) || reloadT > 0 || fireCd > 0) return;
@@ -21858,6 +21862,7 @@
         }
         continue;
       }
+      if (mode === "demo" && typeof DemoMode !== "undefined" && DemoMode && DemoMode.isUnitControlled && DemoMode.isUnitControlled(e)) continue;
       if (mode === "demo" && typeof DemoMode !== "undefined" && DemoMode && DemoMode.combatActive && !DemoMode.combatActive()) continue;
       const p = e.g.position, to = player.pos.clone().sub(p);
       to.y = 0;
@@ -22290,6 +22295,9 @@
     game.kills = 0;
     game.wave = 0;
     $("feed").innerHTML = "";
+    const oldDemoDetail = document.getElementById("demoEndDetail");
+    if (oldDemoDetail) oldDemoDetail.style.display = "none";
+    document.querySelector('#end .stat:nth-child(2) span').textContent = m === "demo" ? "比分" : "波次";
     $("rangePanel").style.display = m === "range" ? "block" : "none";
     if (m === "range") {
       buildRange();
@@ -22341,7 +22349,7 @@
     }
     $("endTitle").textContent = completed ? "\u8003\u6838\u5B8C\u6210" : "\u6218\u673A\u5355\u4F4D\u9635\u4EA1";
     $("endScore").textContent = game.score.toLocaleString();
-    $("endWave").textContent = mode === "range" ? "\u9776\u573A" : game.wave;
+    $("endWave").textContent = mode === "range" ? "\u9776\u573A" : mode === "demo" && DemoMode ? `${DemoMode.state.scoreA}:${DemoMode.state.scoreD}` : game.wave;
     $("endKill").textContent = game.kills;
     $("endAcc").textContent = mode === "range" ? acc + "%" : "\u2014";
     $("end").classList.remove("hide");
@@ -22450,7 +22458,7 @@
       #demoBuy.on{display:grid}
       .buy-card{width:min(720px,94vw);max-height:90vh;overflow:auto;padding:28px;border:1px solid rgba(98,234,255,.4);background:linear-gradient(145deg,rgba(8,24,52,.97),rgba(4,9,22,.95));clip-path:polygon(0 18px,18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px),100%,0 100%)}
       .buy-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.buy-head h3{margin:0;color:#62eaff;font:900 25px "Arial Black";letter-spacing:.12em}.buy-money{color:#ffd75c;font:900 20px Arial}
-      .buy-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.buy-item{pointer-events:auto;cursor:pointer;text-align:left;padding:14px;border:1px solid rgba(120,220,255,.22);background:rgba(255,255,255,.045);color:#eafaff;transition:.15s}.buy-item:hover:not(.disabled){border-color:#62eaff;box-shadow:0 0 18px rgba(98,234,255,.2);transform:translateY(-2px)}.buy-item.disabled{opacity:.42;cursor:not-allowed}.buy-item b{display:block;font-size:14px}.buy-item span{display:block;margin-top:6px;color:#9fc9da;font-size:11px;line-height:1.5}.buy-item em{display:block;margin-top:8px;color:#ffd75c;font-style:normal;font-weight:900;font-size:13px}
+      .buy-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.buy-item{pointer-events:auto;cursor:pointer;text-align:left;padding:14px;border:1px solid rgba(120,220,255,.22);background:rgba(255,255,255,.045);color:#eafaff;transition:.15s}.buy-item:hover:not(.disabled){border-color:#62eaff;box-shadow:0 0 18px rgba(98,234,255,.2);transform:translateY(-2px)}.buy-item.disabled{opacity:.42;cursor:not-allowed}.buy-item b{display:block;font-size:14px}.buy-item b i{font-style:normal;color:#ffd75c;margin-right:7px;font-size:10px;border:1px solid rgba(255,215,92,.38);padding:1px 5px;border-radius:5px}.buy-item span{display:block;margin-top:6px;color:#9fc9da;font-size:11px;line-height:1.5}.buy-item em{display:block;margin-top:8px;color:#ffd75c;font-style:normal;font-weight:900;font-size:13px}
       .mission-box{margin-top:18px;padding:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.035)}.mission-box h4{margin:0 0 9px;color:#fff;font-size:13px;letter-spacing:.14em}.mission{display:flex;justify-content:space-between;gap:12px;margin:7px 0;color:#b9dceb;font-size:12px}.mission.done{color:#62ff9e}
       .buy-tip{margin-top:14px;color:#8fb4c5;font-size:11px;line-height:1.7}.buy-close{margin-top:16px;width:100%}
       @media(max-width:820px){#demoMap{width:126px;height:126px;top:138px}.buy-grid{grid-template-columns:1fr 1fr}.demo-objective{white-space:normal;width:88vw;text-align:center}}
@@ -22476,7 +22484,7 @@
       <div class="buy-head"><h3>购买阶段</h3><div class="buy-money" id="buyMoney">$800</div></div>
       <div class="buy-grid" id="buyGrid"></div>
       <div class="mission-box"><h4>爆破任务</h4><div id="missionList"></div></div>
-      <div class="buy-tip">B 键开关商店；购买后点击“返回战斗”重新锁定鼠标。护甲：轻甲 46% 吸收，重甲 66% 吸收并带头盔。</div>
+      <div class="buy-tip">B 键开关商店，数字键 1–6 快速购买；购买后点击“返回战斗”重新锁定鼠标。护甲：轻甲 46% 吸收，重甲 66% 吸收并带头盔。阵亡后下回合丢失主武器与护甲，存活则保留装备并补满弹匣。</div>
       <button class="btn buy-close" id="buyClose">返回战斗</button>
     </div>`;
     document.body.appendChild(buy);
@@ -22492,12 +22500,23 @@
     };
 
     const PRICES = { rifle: 2700, shotgun: 2100, sniper: 4600, light: 650, heavy: 1000 };
+    const BUY_ITEMS = [
+      { id: "rifle", name: "AR-39 突击步枪", desc: "稳定全自动，中距离爆头线", price: PRICES.rifle },
+      { id: "shotgun", name: "M8 霰弹枪", desc: "近距离多弹丸爆发", price: PRICES.shotgun },
+      { id: "sniper", name: "SR-12 电磁狙击", desc: "远距离高伤害穿透节奏", price: PRICES.sniper },
+      { id: "light", name: "轻型护甲", desc: "50 护甲，46% 伤害吸收", price: PRICES.light },
+      { id: "heavy", name: "重型护甲 + 头盔", desc: "50 护甲，66% 吸收，重装对枪", price: PRICES.heavy },
+      { id: "ammo", name: "弹药整备", desc: "补满已拥有武器的弹匣", price: 0 }
+    ];
+    const freshOwned = () => ({ pistol: true, rifle: false, shotgun: false, sniper: false });
     const D = {
       active: false, shop: false, phase: "buy", phaseT: 9, round: 1,
       scoreA: 0, scoreD: 0, money: 800, lossStreak: 0,
       bomb: true, planted: false, fuse: 40, plantP: 0, defuseP: 0,
       defuser: null, bombPos: new V3(0, 0, 0), playerDead: false, deathT: 0,
-      endT: 0, drumT: 0, beat: 0, lastText: {}
+      endT: 0, drumT: 0, beat: 0, lastText: {},
+      owned: freshOwned(), wipeLoadout: false,
+      matchStats: { kills: 0, headshots: 0, plants: 0, defuses: 0 }
     };
     let props = [];
 
@@ -22602,24 +22621,35 @@
       }
     }
     function resetPlayer() {
+      const wiped = D.round > 1 && D.wipeLoadout;
+      const freshMatch = D.round === 1;
       player.hp = 100;
-      player.armor = Math.max(player.armor || 0, 25);
-      player.armorType = player.armorType || "light";
       player.pos.set(0, 1.65, 18);
       player.vel.set(0, 0, 0);
       yaw = 0; pitch = 0;
-      Object.keys(ammo).forEach(k => ammo[k] = WEAPONS[k].mag);
-      reloadT = 0; fireCd = 0;
+      if (wiped || freshMatch) {
+        if (wiped) D.owned = freshOwned();
+        player.armor = 0;
+        player.armorType = null;
+        player.helmet = false;
+        switchWeapon("pistol");
+      } else if (!D.owned[current]) {
+        switchWeapon("pistol");
+      }
+      Object.keys(WEAPONS).forEach((k) => { ammo[k] = D.owned[k] ? WEAPONS[k].mag : 0; });
+      reloadT = 0; fireCd = 0; fireQueued = false;
+      D.wipeLoadout = false;
+      return wiped;
     }
     function startRound() {
       clearDefenders();
-      resetPlayer();
+      const wiped = resetPlayer();
       D.phase = "buy"; D.phaseT = 9;
       D.bomb = true; D.planted = false; D.fuse = 40; D.plantP = 0; D.defuseP = 0;
       D.defuser = null; D.playerDead = false; D.deathT = 0; D.endT = 0; D.bombPos.set(0, 0, 0);
       if (D.bombMesh) D.bombMesh.visible = false;
       setShop(true);
-      showToast("第 " + D.round + " 回合", "购买装备后进攻 A / B 爆破点");
+      showToast("第 " + D.round + " 回合", D.round > 1 && !wiped ? "存活保留武器与护甲，购买阶段可补弹" : "购买装备后进攻 A / B 爆破点");
     }
     function beginLive() {
       D.phase = "live"; D.phaseT = 105;
@@ -22634,6 +22664,7 @@
     function endRound(winner, reason) {
       if (D.phase === "roundEnd" || D.phase === "matchEnd") return;
       D.phase = "roundEnd"; D.phaseT = 3.6; D.plantP = 0; D.defuseP = 0;
+      D.wipeLoadout = D.playerDead || player.hp <= 0;
       setShop(false);
       if (winner === "A") {
         D.scoreA++; D.lossStreak = 0;
@@ -22658,6 +22689,7 @@
       D.bombMesh.position.copy(D.bombPos);
       D.bombMesh.visible = true;
       reward(300, "安放 C4");
+      D.matchStats.plants++;
       bumpMission("plant3", 1);
       showToast("C4 已安放", "阻止防守方拆包，或守住 40 秒");
       AudioSys.tone(720, .12, "square", .05, 120);
@@ -22683,13 +22715,20 @@
       D.defuser = best;
       return best;
     }
+    function isUnitControlled(e) {
+      return D.active && D.phase === "planted" && D.planted && e === D.defuser && !e.dead;
+    }
     function updateCombat(dt) {
       for (const e of enemies) {
-        if (e.dead || e._demoKillRewarded) continue;
+        if (!e.dead || e._demoKillRewarded) continue;
         e._demoKillRewarded = true;
         reward(300, "击破防守单位");
+        D.matchStats.kills++;
         bumpMission("kills20", 1);
-        if (e.lastHeadshot) bumpMission("head5", 1);
+        if (e.lastHeadshot) {
+          D.matchStats.headshots++;
+          bumpMission("head5", 1);
+        }
       }
 
       if (D.phase === "buy") {
@@ -22754,6 +22793,7 @@
             D.defuseP += dt;
             if (D.defuseP >= 5) {
               D.bombMesh.visible = false;
+              D.matchStats.defuses++;
               bumpMission("defuse1", 1);
               endRound("D", "C4 被拆除");
               return;
@@ -22834,34 +22874,45 @@
     }
     function renderBuy() {
       ui.buyMoney.textContent = "$" + D.money;
-      const items = [
-        { id: "rifle", name: "AR-39 突击步枪", desc: "稳定全自动，中距离爆头线", price: PRICES.rifle },
-        { id: "shotgun", name: "M8 霰弹枪", desc: "近距离多弹丸爆发", price: PRICES.shotgun },
-        { id: "sniper", name: "SR-12 电磁狙击", desc: "远距离高伤害穿透节奏", price: PRICES.sniper },
-        { id: "light", name: "轻型护甲", desc: "50 护甲，46% 伤害吸收", price: PRICES.light },
-        { id: "heavy", name: "重型护甲 + 头盔", desc: "50 护甲，66% 吸收，重装对枪", price: PRICES.heavy },
-        { id: "ammo", name: "弹药整备", desc: "补满全部武器弹匣", price: 0 }
-      ];
-      ui.grid.innerHTML = items.map(it => `<button class="buy-item ${it.price > D.money ? "disabled" : ""}" data-buy="${it.id}"><b>${it.name}</b><span>${it.desc}</span><em>${it.price ? "$" + it.price : "免费"}</em></button>`).join("");
+      ui.grid.innerHTML = BUY_ITEMS.map((it, i) => {
+        const ownedWeapon = ["rifle", "shotgun", "sniper"].includes(it.id) && !!D.owned[it.id];
+        const armorActive = (it.id === "light" || it.id === "heavy") && player.armor > 0 && player.armorType === it.id;
+        const disabled = it.price > D.money || ownedWeapon || armorActive;
+        const stateText = ownedWeapon ? "已拥有" : armorActive ? "装备中" : it.price ? "$" + it.price : "免费";
+        return `<button class="buy-item ${disabled ? "disabled" : ""}" data-buy="${it.id}" ${disabled ? "aria-disabled=\"true\"" : ""}><b><i>${i + 1}</i>${it.name}</b><span>${it.desc}</span><em>${stateText}</em></button>`;
+      }).join("");
       ui.grid.querySelectorAll("[data-buy]").forEach(b => b.addEventListener("click", () => purchaseItem(b.dataset.buy)));
       ui.missions.innerHTML = MISSIONS.map(m => `<div class="mission ${m.progress >= m.target ? "done" : ""}"><span>${m.progress >= m.target ? "✓ " : ""}${m.name}</span><b>${m.progress}/${m.target}</b></div>`).join("");
     }
     function purchaseItem(id) {
+      if (D.phase !== "buy") return false;
+      const item = BUY_ITEMS.find(x => x.id === id);
       const cost = PRICES[id] || 0;
-      if (D.phase !== "buy" || D.money < cost) return;
-      if (id === "rifle" || id === "shotgun" || id === "sniper") {
+      if (!item || D.money < cost) return false;
+      if (["rifle", "shotgun", "sniper"].includes(id)) {
+        if (D.owned[id]) return false;
         D.money -= cost;
-        switchWeapon(id);
+        D.owned[id] = true;
         ammo[id] = WEAPONS[id].mag;
+        switchWeapon(id);
       } else if (id === "light") {
-        D.money -= cost; player.armor = 50; player.armorType = "light";
+        if (player.armor > 0 && player.armorType === "light") return false;
+        D.money -= cost; player.armor = 50; player.armorType = "light"; player.helmet = false;
       } else if (id === "heavy") {
+        if (player.armor > 0 && player.armorType === "heavy") return false;
         D.money -= cost; player.armor = 50; player.armorType = "heavy"; player.helmet = true;
       } else if (id === "ammo") {
-        Object.keys(ammo).forEach(k => ammo[k] = WEAPONS[k].mag);
+        Object.keys(WEAPONS).forEach(k => { if (D.owned[k]) ammo[k] = WEAPONS[k].mag; });
+      } else {
+        return false;
       }
       AudioSys.tone(660, .07, "square", .035, 80);
       renderBuy();
+      return true;
+    }
+    function buyByIndex(index) {
+      const item = BUY_ITEMS[index];
+      return item ? purchaseItem(item.id) : false;
     }
     function setShop(v) {
       D.shop = v && D.active && D.phase === "buy";
@@ -22920,6 +22971,11 @@
         D.active = true;
         D.scoreA = 0; D.scoreD = 0; D.money = 800; D.lossStreak = 0; D.round = 1;
         D.lastText = {};
+        D.owned = freshOwned();
+        D.wipeLoadout = false;
+        D.matchStats = { kills: 0, headshots: 0, plants: 0, defuses: 0 };
+        const oldDetail = document.getElementById("demoEndDetail");
+        if (oldDetail) oldDetail.style.display = "none";
         hud.classList.add("on");
         buildMap();
         startRound();
@@ -22937,6 +22993,19 @@
       },
       combatActive() {
         return D.active && (D.phase === "live" || D.phase === "planted");
+      },
+      ownsWeapon(id) {
+        return id === "pistol" || !!D.owned[id];
+      },
+      handleDigit(n) {
+        if (D.active && D.shop && D.phase === "buy" && n >= 1 && n <= BUY_ITEMS.length) {
+          buyByIndex(n - 1);
+          return true;
+        }
+        return false;
+      },
+      isUnitControlled(e) {
+        return isUnitControlled(e);
       },
       update(dt) {
         if (!D.active || state !== "playing") return;
@@ -22960,6 +23029,19 @@
         if (typeof touchAction !== "undefined") touchAction.style.display = "none";
         hud.classList.remove("on");
         buy.classList.remove("on");
+        const card = document.querySelector("#end .card");
+        if (card) {
+          let detail = document.getElementById("demoEndDetail");
+          if (!detail) {
+            detail = document.createElement("div");
+            detail.id = "demoEndDetail";
+            detail.style.cssText = "margin:4px 0 18px;padding:13px 15px;border:1px solid rgba(98,234,255,.24);background:rgba(8,24,52,.58);color:#c9e9f5;font:800 13px/1.8 'Microsoft YaHei';letter-spacing:.04em";
+            const retry = document.getElementById("retryBtn");
+            card.insertBefore(detail, retry);
+          }
+          detail.style.display = "block";
+          detail.textContent = `爆破比分 ${D.scoreA} : ${D.scoreD}　|　击破 ${D.matchStats.kills}　爆头 ${D.matchStats.headshots}　安放 ${D.matchStats.plants}　拆包 ${D.matchStats.defuses}`;
+        }
       },
       get state() { return D; },
       debug: {
