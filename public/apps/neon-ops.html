@@ -21281,16 +21281,40 @@
   var gunDark = new MeshStandardMaterial({ color: 1383721, metalness: 0.58, roughness: 0.34 });
   var glowC = new MeshBasicMaterial({ color: 6482687 });
   var glowY = new MeshBasicMaterial({ color: 16766812 });
+  const WEAPON_LIST = [
+    { id: "pistol", name: "P9 脉冲手枪", cat: "pistol", dmg: 28, rate: .27, mag: 14, reload: 1.05, auto: false, spread: .006, recoil: .045, pellets: 1, sound: [520, .07], price: 0, view: { color: 0x62eaff, long: false, scale: .92 } },
+    { id: "p18", name: "P18 连发疾风", cat: "pistol", dmg: 21, rate: .115, mag: 20, reload: 1.18, auto: true, spread: .011, recoil: .035, pellets: 1, sound: [560, .055], price: 520, view: { color: 0x62ff9e, long: false, scale: .96 } },
+    { id: "d50", name: "D5 裁决手炮", cat: "pistol", dmg: 53, rate: .42, mag: 7, reload: 1.42, auto: false, spread: .008, recoil: .095, pellets: 1, sound: [300, .13], price: 720, view: { color: 0xffd75c, long: false, scale: 1.08 } },
+    { id: "mp7", name: "MP-7 雨燕", cat: "smg", dmg: 18, rate: .078, mag: 32, reload: 1.32, auto: true, spread: .017, recoil: .026, pellets: 1, sound: [620, .045], price: 1250, view: { color: 0x62eaff, long: true, scale: .88 } },
+    { id: "v9", name: "V9 蜂刺", cat: "smg", dmg: 16, rate: .064, mag: 40, reload: 1.42, auto: true, spread: .021, recoil: .022, pellets: 1, sound: [680, .04], price: 1450, view: { color: 0xd36bff, long: true, scale: .9 } },
+    { id: "vx", name: "VX 裂影冲锋枪", cat: "smg", dmg: 20, rate: .088, mag: 28, reload: 1.25, auto: true, spread: .014, recoil: .028, pellets: 1, sound: [590, .05], price: 1650, view: { color: 0xff4fa3, long: true, scale: .92 } },
+    { id: "rifle", name: "AR-39 突击步枪", cat: "rifle", dmg: 20, rate: .088, mag: 32, reload: 1.45, auto: true, spread: .014, recoil: .032, pellets: 1, sound: [420, .055], price: 2700, view: { color: 0x62eaff, long: true, scale: 1 } },
+    { id: "rk47", name: "RK-47 野火步枪", cat: "rifle", dmg: 24, rate: .1, mag: 30, reload: 1.58, auto: true, spread: .017, recoil: .043, pellets: 1, sound: [360, .065], price: 2700, view: { color: 0xff9f43, long: true, scale: 1.03 } },
+    { id: "ar4", name: "AR-4 苍穹步枪", cat: "rifle", dmg: 18, rate: .082, mag: 36, reload: 1.36, auto: true, spread: .011, recoil: .027, pellets: 1, sound: [470, .052], price: 2950, view: { color: 0x8fb7ff, long: true, scale: .99 } },
+    { id: "axr", name: "AXR 棱镜步枪", cat: "rifle", dmg: 21, rate: .095, mag: 30, reload: 1.5, auto: true, spread: .01, recoil: .03, pellets: 1, sound: [500, .06], price: 3300, view: { color: 0x7c5cff, long: true, scale: 1.04, optic: true } },
+    { id: "br4", name: "BR-4 三连点射", cat: "rifle", dmg: 23, rate: .13, mag: 24, reload: 1.42, auto: false, spread: .009, recoil: .038, pellets: 1, sound: [440, .055], price: 3000, view: { color: 0x62ff9e, long: true, scale: 1.01 } },
+    { id: "ec9", name: "EC-9 弧光卡宾", cat: "rifle", dmg: 19, rate: .075, mag: 34, reload: 1.34, auto: true, spread: .013, recoil: .029, pellets: 1, sound: [540, .05], price: 3150, view: { color: 0x39e6c8, long: true, scale: .96 } },
+    { id: "shotgun", name: "M8 霰弹枪", cat: "shotgun", dmg: 13, rate: .72, mag: 6, reload: 1.65, auto: false, spread: .075, recoil: .13, pellets: 9, sound: [180, .16], price: 2100, view: { color: 0xffd75c, long: true, scale: 1.04 } },
+    { id: "sg12", name: "SG-12 雷鸣自动霰弹", cat: "shotgun", dmg: 10, rate: .34, mag: 10, reload: 1.9, auto: true, spread: .088, recoil: .115, pellets: 8, sound: [150, .14], price: 2450, view: { color: 0xff6a3c, long: true, scale: 1.08 } },
+    { id: "dmr6", name: "DMR-6 巡星射手枪", cat: "dmr", dmg: 58, rate: .34, mag: 14, reload: 1.55, auto: false, spread: .004, recoil: .075, pellets: 1, sound: [620, .1], price: 4100, view: { color: 0x8fe9ff, long: true, scale: 1.08, optic: true } },
+    { id: "l9", name: "L9 远星猎枪", cat: "sniper", dmg: 92, rate: .72, mag: 8, reload: 1.62, auto: false, spread: .0018, recoil: .13, pellets: 1, sound: [680, .14], price: 4200, view: { color: 0xd8fbff, long: true, scale: 1.06, optic: true } },
+    { id: "sniper", name: "SR-12 电磁狙击", cat: "sniper", dmg: 135, rate: 1.02, mag: 5, reload: 1.75, auto: false, spread: .0012, recoil: .17, pellets: 1, sound: [760, .18], price: 4700, view: { color: 0xff4fa3, long: true, scale: 1.12, optic: true } },
+    { id: "srx", name: "SR-X 崩界重狙", cat: "sniper", dmg: 165, rate: 1.35, mag: 4, reload: 2.05, auto: false, spread: .0009, recoil: .22, pellets: 1, sound: [240, .24], price: 5000, view: { color: 0xffd75c, long: true, scale: 1.18, optic: true } },
+    { id: "ng7", name: "NG-7 火链机枪", cat: "lmg", dmg: 22, rate: .072, mag: 75, reload: 2.35, auto: true, spread: .02, recoil: .038, pellets: 1, sound: [330, .06], price: 4700, view: { color: 0xff7a4d, long: true, scale: 1.12, boxMag: true } },
+    { id: "hmg", name: "HMG-风暴压制者", cat: "lmg", dmg: 26, rate: .092, mag: 100, reload: 2.75, auto: true, spread: .024, recoil: .047, pellets: 1, sound: [280, .075], price: 5200, view: { color: 0xd36bff, long: true, scale: 1.18, boxMag: true } }
+  ];
   var weaponModels = {};
   var muzzles = {};
-  function buildWeapon(id, color, long = false) {
+  function buildWeapon(id, view = {}) {
+    const color = view.color ?? 0x62eaff;
+    const long = view.long !== false;
     const g = new Group();
     weaponRoot.add(g);
     weaponModels[id] = g;
     const body = new Mesh(new BoxGeometry(long ? 0.16 : 0.18, long ? 0.18 : 0.2, long ? 0.72 : 0.52), gunMetal);
     body.position.set(0, 0, -0.12);
     g.add(body);
-    const barrel = new Mesh(new CylinderGeometry(0.035, 0.045, long ? 0.52 : 0.34, 10), gunDark);
+    const barrel = new Mesh(new CylinderGeometry(view.cat === "shotgun" ? .052 : .035, .045, long ? 0.52 : 0.34, 10), gunDark);
     barrel.rotation.x = Math.PI / 2;
     barrel.position.set(0, 0.035, -(long ? 0.62 : 0.46));
     g.add(barrel);
@@ -21298,8 +21322,8 @@
     grip.position.set(0, -0.2, 0.04);
     grip.rotation.x = -0.28;
     g.add(grip);
-    const mag = new Mesh(new BoxGeometry(0.12, 0.26, 0.16), gunDark);
-    mag.position.set(0, -0.2, -0.14);
+    const mag = new Mesh(new BoxGeometry(view.boxMag ? .18 : .12, view.boxMag ? .34 : .26, view.boxMag ? .24 : .16), gunDark);
+    mag.position.set(0, -0.22, -0.14);
     mag.rotation.x = 0.12;
     g.add(mag);
     const accent = new Mesh(new BoxGeometry(0.025, 0.035, long ? 0.48 : 0.34), new MeshBasicMaterial({ color }));
@@ -21308,11 +21332,27 @@
     const sight = new Mesh(new BoxGeometry(0.08, 0.07, 0.12), gunDark);
     sight.position.set(0, 0.14, -0.12);
     g.add(sight);
+    if (view.optic) {
+      const scope = new Mesh(new CylinderGeometry(.055, .055, .24, 12), gunDark);
+      scope.rotation.x = Math.PI / 2;
+      scope.position.set(0, .19, -.16);
+      g.add(scope);
+      const lens = new Mesh(new SphereGeometry(.047, 10, 8), new MeshBasicMaterial({ color, transparent: true, opacity: .72 }));
+      lens.scale.z = .28;
+      lens.position.set(0, .19, -.29);
+      g.add(lens);
+    }
+    if (view.cat === "shotgun") {
+      const pump = new Mesh(new BoxGeometry(.13, .08, .2), gunDark);
+      pump.position.set(0, -.055, -.48);
+      g.add(pump);
+    }
+    g.scale.setScalar(view.scale || 1);
     const m = new Object3D();
     m.position.set(0, 0.035, -(long ? 0.9 : 0.65));
     g.add(m);
     muzzles[id] = m;
-    const flash = new Mesh(new SphereGeometry(0.09, 8, 6), new MeshBasicMaterial({ color: 16769690, transparent: true, opacity: 0.95 }));
+    const flash = new Mesh(new SphereGeometry(view.cat === "sniper" ? .13 : .09, 8, 6), new MeshBasicMaterial({ color: 16769690, transparent: true, opacity: 0.95 }));
     flash.scale.set(1, 1, 2.2);
     flash.position.copy(m.position);
     flash.visible = false;
@@ -21321,10 +21361,7 @@
     g.visible = false;
     return g;
   }
-  buildWeapon("pistol", 6482687);
-  buildWeapon("rifle", 6482687, true);
-  buildWeapon("shotgun", 16766812, true);
-  buildWeapon("sniper", 16735383, true);
+  WEAPON_LIST.forEach(w => buildWeapon(w.id, { ...w.view, cat: w.cat }));
   weaponRoot.position.set(0.27, -0.31, -0.62);
   weaponRoot.scale.setScalar(0.78);
   var weaponFill = new PointLight(10476799, 2.1, 3.2, 2);
@@ -21380,8 +21417,22 @@
     shotgun: { name: "M8 \u9730\u5F39\u67AA", dmg: 13, rate: 0.72, mag: 6, reload: 1.65, auto: false, spread: 0.075, recoil: 0.13, pellets: 9, sound: [180, 0.16] },
     sniper: { name: "SR-12 \u7535\u78C1\u72D9\u51FB", dmg: 135, rate: 1.02, mag: 5, reload: 1.75, auto: false, spread: 12e-4, recoil: 0.17, pellets: 1, sound: [760, 0.18] }
   };
+  WEAPON_LIST.forEach(w => {
+    WEAPONS[w.id] = {
+      name: w.name, cat: w.cat, dmg: w.dmg, rate: w.rate, mag: w.mag, reload: w.reload,
+      auto: w.auto, spread: w.spread, recoil: w.recoil, pellets: w.pellets, sound: w.sound, price: w.price
+    };
+  });
   var current = "";
-  var ammo = { pistol: 14, rifle: 32, shotgun: 6, sniper: 5 };
+  var ammo = {};
+  WEAPON_LIST.forEach(w => { ammo[w.id] = w.mag; });
+  const HOTKEY_WEAPONS = ["pistol", "rifle", "shotgun", "sniper"];
+  function availableWeaponIds() {
+    if (mode === "demo" && typeof DemoMode !== "undefined" && DemoMode && DemoMode.ownsWeapon) {
+      return WEAPON_LIST.filter(w => DemoMode.ownsWeapon(w.id)).map(w => w.id);
+    }
+    return WEAPON_LIST.map(w => w.id);
+  }
   var reloadT = 0;
   var fireCd = 0;
   var recoilKick = 0;
@@ -21432,7 +21483,9 @@
       s.stop(t + d);
     },
     shoot(w) {
-      this.noise(w === "shotgun" ? 0.22 : 0.1, w === "shotgun" ? 0.22 : 0.12, w === "sniper" ? 2600 : 1700);
+      const cat = WEAPONS[w]?.cat || "rifle";
+      const heavy = cat === "shotgun" || cat === "lmg" || cat === "sniper";
+      this.noise(cat === "shotgun" ? 0.22 : heavy ? 0.14 : 0.09, cat === "shotgun" ? 0.22 : 0.12, cat === "sniper" ? 2600 : cat === "lmg" ? 1200 : 1700);
       this.tone(WEAPONS[w].sound[0], WEAPONS[w].sound[1], "square", 0.045, -260);
     },
     hit() {
@@ -21474,20 +21527,21 @@
   addEventListener("keydown", (e) => {
     keys[e.code] = true;
     if (e.code === "KeyR") startReload();
+    if (e.code === "KeyF") tryPickupWeapon();
     if (e.code.startsWith("Digit")) {
       const n = +e.code.slice(5);
       if (mode === "demo" && typeof DemoMode !== "undefined" && DemoMode && DemoMode.handleDigit && DemoMode.handleDigit(n)) return;
-      const ids = ["pistol", "rifle", "shotgun", "sniper"];
-      if (ids[n - 1]) switchWeapon(ids[n - 1]);
+      if (HOTKEY_WEAPONS[n - 1]) switchWeapon(HOTKEY_WEAPONS[n - 1]);
     }
     if (e.code === "Escape" && state === "playing") pauseGame();
   });
   addEventListener("keyup", (e) => keys[e.code] = false);
   addEventListener("wheel", (e) => {
     if (state !== "playing") return;
-    const ids = ["pistol", "rifle", "shotgun", "sniper"];
-    let i = ids.indexOf(current);
-    i = (i + (e.deltaY > 0 ? 1 : -1) + 4) % 4;
+    const ids = availableWeaponIds();
+    if (!ids.length) return;
+    let i = Math.max(0, ids.indexOf(current));
+    i = (i + (e.deltaY > 0 ? 1 : -1) + ids.length) % ids.length;
     switchWeapon(ids[i]);
   }, { passive: true });
   document.addEventListener("mousemove", (e) => {
@@ -21709,8 +21763,9 @@
     fireQueued = false;
     Object.entries(weaponModels).forEach(([k, g]) => g.visible = k === id);
     $("weaponName").textContent = WEAPONS[id].name;
-    [...$("slots").children].forEach((s, i) => s.classList.toggle("on", ["pistol", "rifle", "shotgun", "sniper"][i] === id));
-    if (typeof touchWeaponBar !== "undefined") [...touchWeaponBar.children].forEach((b, i) => b.classList.toggle("on", ["pistol", "rifle", "shotgun", "sniper"][i] === id));
+    const slotCats = [["pistol"], ["rifle", "smg", "lmg", "dmr"], ["shotgun"], ["sniper"]];
+    [...$("slots").children].forEach((s, i) => s.classList.toggle("on", slotCats[i].includes(WEAPONS[id]?.cat)));
+    if (typeof touchWeaponBar !== "undefined") [...touchWeaponBar.children].forEach((b, i) => b.classList.toggle("on", slotCats[i].includes(WEAPONS[id]?.cat)));
     return true;
   }
   function shoot() {
@@ -21725,7 +21780,7 @@
     model.userData.flash.visible = true;
     clearTimeout(model.userData.flashTimer);
     model.userData.flashTimer = setTimeout(() => { model.userData.flash.visible = false; }, 45);
-    muzzleLight.intensity = current === "sniper" ? 9 : 5;
+    muzzleLight.intensity = WEAPONS[current].cat === "sniper" ? 9 : WEAPONS[current].cat === "lmg" ? 6.5 : 5;
     clearTimeout(muzzleLight.userData.timer);
     muzzleLight.userData.timer = setTimeout(() => { muzzleLight.intensity = 0; }, 50);
     const origin = camera.getWorldPosition(new V3()), muzzlePos = muzzles[current].getWorldPosition(new V3());
@@ -21751,9 +21806,12 @@
           const head = owner.part === "head";
           const partMul = head ? 2.1 : owner.part === "limb" ? 0.78 : 1;
           const distance = h.distance;
-          const falloff = current === "sniper"
+          const cat = WEAPONS[current].cat;
+          const falloff = cat === "sniper"
             ? clamp2(1.08 - distance * 0.0022, 0.72, 1.08)
-            : clamp2(1.04 - Math.max(0, distance - 16) * (current === "shotgun" ? 0.026 : 0.011), current === "shotgun" ? 0.42 : 0.62, 1.04);
+            : cat === "dmr"
+              ? clamp2(1.02 - distance * 0.004, 0.72, 1.02)
+              : clamp2(1.04 - Math.max(0, distance - 16) * (cat === "shotgun" ? 0.026 : cat === "smg" ? 0.015 : 0.011), cat === "shotgun" ? 0.42 : 0.62, 1.04);
           damageEnemy(owner.enemy, w.dmg * falloff * partMul, head);
         } else if (owner.kind === "target") {
           hitTarget(owner.target, owner.score, h.point);
@@ -21777,6 +21835,95 @@
   var enemyClothMat = new MeshStandardMaterial({ color: 0x20283a, metalness: .18, roughness: .82 });
   var enemyVestMat = new MeshStandardMaterial({ color: 0x30384a, metalness: .48, roughness: .48, emissive: 0x120a18, emissiveIntensity: .35 });
   var enemyHelmetMat = new MeshStandardMaterial({ color: 0x171d2a, metalness: .62, roughness: .32 });
+  const weaponPickups = [];
+  const pickupGroup = new Group();
+  pickupGroup.name = "weapon-pickups";
+  scene.add(pickupGroup);
+  const pickupPrompt = document.createElement("div");
+  pickupPrompt.style.cssText = "position:fixed;left:50%;bottom:132px;transform:translateX(-50%);z-index:7;display:none;padding:10px 18px;border:1px solid rgba(255,215,92,.58);background:rgba(8,18,36,.82);color:#fff;font:900 13px 'Microsoft YaHei';letter-spacing:.14em;box-shadow:0 0 22px rgba(255,180,70,.18);pointer-events:none";
+  document.body.appendChild(pickupPrompt);
+  function spawnWeaponPickup(pos, id) {
+    const w = WEAPONS[id];
+    if (!w || id === "pistol") return;
+    const g = new Group();
+    const metal = new MeshStandardMaterial({ color: 0x263449, metalness: .72, roughness: .28, emissive: 0xffb347, emissiveIntensity: .22 });
+    const glow = new MeshBasicMaterial({ color: 0xffd75c, transparent: true, opacity: .82 });
+    const body = new Mesh(new BoxGeometry(.58, .16, .18), metal);
+    body.position.y = .12;
+    g.add(body);
+    const barrel = new Mesh(new CylinderGeometry(.035, .04, .34, 8), metal);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, .13, -.42);
+    g.add(barrel);
+    const mag = new Mesh(new BoxGeometry(.11, .24, .13), metal);
+    mag.position.set(0, -.03, -.08);
+    mag.rotation.x = .16;
+    g.add(mag);
+    const ring = new Mesh(new CircleGeometry(.53, 32), new MeshBasicMaterial({ color: 0xffd75c, transparent: true, opacity: .16, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = .02;
+    g.add(ring);
+    g.position.set(pos.x, .18, pos.z);
+    g.userData.baseY = .18;
+    pickupGroup.add(g);
+    weaponPickups.push({ g, id, life: 30, t: Math.random() * 6 });
+  }
+  function removeWeaponPickup(p) {
+    pickupGroup.remove(p.g);
+    p.g.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) o.material.dispose();
+    });
+    const i = weaponPickups.indexOf(p);
+    if (i >= 0) weaponPickups.splice(i, 1);
+  }
+  function clearWeaponPickups() {
+    [...weaponPickups].forEach(removeWeaponPickup);
+    pickupPrompt.style.display = "none";
+  }
+  function nearestWeaponPickup() {
+    let best = null, bd = 2.35 * 2.35;
+    for (const p of weaponPickups) {
+      const dx = p.g.position.x - player.pos.x, dz = p.g.position.z - player.pos.z;
+      const d = dx * dx + dz * dz;
+      if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+  }
+  function updateWeaponPickups(dt) {
+    if (state !== "playing") { pickupPrompt.style.display = "none"; return; }
+    for (let i = weaponPickups.length - 1; i >= 0; i--) {
+      const p = weaponPickups[i];
+      p.life -= dt;
+      p.t += dt;
+      p.g.rotation.y += dt * 1.7;
+      p.g.position.y = p.g.userData.baseY + Math.sin(p.t * 3.2) * .08;
+      if (p.life < 5) p.g.visible = Math.sin(p.t * 10) > -.35;
+      if (p.life <= 0) removeWeaponPickup(p);
+    }
+    const near = nearestWeaponPickup();
+    if (near) {
+      pickupPrompt.style.display = "block";
+      pickupPrompt.textContent = `按 F 拾取 · ${WEAPONS[near.id].name}`;
+    } else pickupPrompt.style.display = "none";
+  }
+  function tryPickupWeapon() {
+    if (state !== "playing") return false;
+    if (mode === "demo" && typeof DemoMode !== "undefined" && DemoMode && DemoMode.state && DemoMode.state.shop) return false;
+    const p = nearestWeaponPickup();
+    if (!p) return false;
+    const id = p.id;
+    if (mode === "demo" && typeof DemoMode !== "undefined" && DemoMode) {
+      if (DemoMode.state) DemoMode.state.owned[id] = true;
+    }
+    ammo[id] = WEAPONS[id].mag;
+    removeWeaponPickup(p);
+    switchWeapon(id);
+    addFeed("拾取 " + WEAPONS[id].name);
+    AudioSys.tone(720, .08, "triangle", .04, 120);
+    return true;
+  }
+
   function createEnemy(type = "grunt") {
     const heavy = type === "heavy", charger = type === "charger";
     const g = new Group();
@@ -21910,6 +22057,12 @@
     const burst = currentSkin().burst;
     impact(e.g.position.clone().add(new V3(0, 1.2, 0)), burst[0], 16);
     impact(e.g.position.clone().add(new V3(0, 1.0, 0)), burst[1], 12);
+    const dropPool = e.type === "heavy"
+      ? ["ng7", "axr", "sg12", "srx"]
+      : e.type === "charger"
+        ? ["vx", "p18", "mp7"]
+        : ["rifle", "ar4", "v9", "br4", "shotgun", "dmr6"];
+    spawnWeaponPickup(e.g.position, e.dropWeaponId || dropPool[Math.floor(Math.random() * dropPool.length)]);
   }
   function segmentHitsCollider2D(a, b, c) {
     if ((c.height || 3) < 1.35) return false;
@@ -22463,6 +22616,7 @@
   }
   function clearWorld() {
     if (typeof DemoMode !== "undefined" && DemoMode && DemoMode.teardown) DemoMode.teardown();
+    clearWeaponPickups();
     enemies.forEach((e) => { disposeGeometries(e.g); scene.remove(e.g); });
     enemies.length = 0;
     enemyHitMeshes.length = 0;
@@ -22589,6 +22743,7 @@
       updateRange(dt);
       if (mode === "demo" && DemoMode) DemoMode.update(dt);
       updateEffects(dt);
+      updateWeaponPickups(dt);
       updateHUD(dt);
       updateTacticalMaps(dt);
     } else if (state === "menu") {
@@ -22598,6 +22753,7 @@
       updateEffects(dt);
     } else {
       updateEffects(dt);
+      updateWeaponPickups(0);
       updateTacticalMaps(0);
     }
     composer.render();
@@ -22715,7 +22871,7 @@
       { id: "heavy", name: "重型护甲 + 头盔", desc: "50 护甲，66% 吸收，重装对枪", price: PRICES.heavy },
       { id: "ammo", name: "弹药整备", desc: "补满已拥有武器的弹匣", price: 0 }
     ];
-    const freshOwned = () => ({ pistol: true, rifle: false, shotgun: false, sniper: false });
+    const freshOwned = () => Object.fromEntries(WEAPON_LIST.map(w => [w.id, w.id === "pistol"]));
     const D = {
       active: false, shop: false, phase: "buy", phaseT: 9, round: 1,
       scoreA: 0, scoreD: 0, money: 800, lossStreak: 0,
@@ -23079,25 +23235,38 @@
       ctx.save(); ctx.translate(px(player.pos.x), pz(player.pos.z)); ctx.rotate(-yaw);
       ctx.fillStyle = "#62ff9e"; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5, 6); ctx.lineTo(0, 3); ctx.lineTo(-5, 6); ctx.closePath(); ctx.fill(); ctx.restore();
     }
+    function weaponCard(w, index = -1) {
+      const owned = w.id === "pistol" || !!D.owned[w.id];
+      const active = current === w.id;
+      const disabled = owned || active || w.price > D.money;
+      const stateText = active ? "装备中" : owned ? "已拥有" : "$" + w.price;
+      const tag = { pistol: "手枪", smg: "冲锋", rifle: "步枪", shotgun: "霰弹", dmr: "射手", sniper: "狙击", lmg: "机枪" }[w.cat] || "枪械";
+      return `<button class="buy-item ${disabled ? "disabled" : ""}" data-buy="${w.id}" ${disabled ? "aria-disabled=\"true\"" : ""}><b>${index >= 0 ? `<i>${index + 1}</i>` : ""}${w.name}</b><span>${tag} · 伤害 ${w.dmg} · 弹匣 ${w.mag} · 射速 ${(60 / w.rate).toFixed(0)} RPM</span><em>${stateText}</em></button>`;
+    }
     function renderBuy() {
       ui.buyMoney.textContent = "$" + D.money;
-      ui.grid.innerHTML = BUY_ITEMS.map((it, i) => {
-        const ownedWeapon = ["rifle", "shotgun", "sniper"].includes(it.id) && !!D.owned[it.id];
+      const quick = BUY_ITEMS.map((it, i) => {
+        if (WEAPONS[it.id]) return weaponCard({ ...WEAPONS[it.id], id: it.id, name: it.name, price: it.price }, i);
         const armorActive = (it.id === "light" || it.id === "heavy") && player.armor > 0 && player.armorType === it.id;
-        const disabled = it.price > D.money || ownedWeapon || armorActive;
-        const stateText = ownedWeapon ? "已拥有" : armorActive ? "装备中" : it.price ? "$" + it.price : "免费";
+        const disabled = it.price > D.money || armorActive;
+        const stateText = armorActive ? "装备中" : it.price ? "$" + it.price : "免费";
         return `<button class="buy-item ${disabled ? "disabled" : ""}" data-buy="${it.id}" ${disabled ? "aria-disabled=\"true\"" : ""}><b><i>${i + 1}</i>${it.name}</b><span>${it.desc}</span><em>${stateText}</em></button>`;
       }).join("");
+      const extras = WEAPON_LIST.filter(w => !["pistol", "rifle", "shotgun", "sniper"].includes(w.id));
+      ui.grid.innerHTML = quick +
+        `<div style="grid-column:1/-1;margin:8px 0 -2px;color:#8fb4c5;font:900 11px/1.4 Arial,'Microsoft YaHei';letter-spacing:.18em">全部枪械 / EXTENDED ARSENAL · ${extras.length} 把</div>` +
+        extras.map(w => weaponCard(w)).join("");
       ui.grid.querySelectorAll("[data-buy]").forEach(b => b.addEventListener("click", () => purchaseItem(b.dataset.buy)));
       ui.missions.innerHTML = MISSIONS.map(m => `<div class="mission ${m.progress >= m.target ? "done" : ""}"><span>${m.progress >= m.target ? "✓ " : ""}${m.name}</span><b>${m.progress}/${m.target}</b></div>`).join("");
     }
     function purchaseItem(id) {
       if (D.phase !== "buy") return false;
-      const item = BUY_ITEMS.find(x => x.id === id);
-      const cost = PRICES[id] || 0;
-      if (!item || D.money < cost) return false;
-      if (["rifle", "shotgun", "sniper"].includes(id)) {
-        if (D.owned[id]) return false;
+      const quick = BUY_ITEMS.find(x => x.id === id);
+      const weapon = WEAPONS[id];
+      const cost = quick ? (PRICES[id] || 0) : (weapon?.price || 0);
+      if ((!quick && !weapon) || D.money < cost) return false;
+      if (weapon) {
+        if (id === "pistol" || D.owned[id] || current === id) return false;
         D.money -= cost;
         D.owned[id] = true;
         ammo[id] = WEAPONS[id].mag;
@@ -23293,6 +23462,22 @@
   }, drawTactical() {
     drawTacticalCanvas($("topMap"), true);
     return true;
+  }, get weaponCount() {
+    return WEAPON_LIST.length;
+  }, get weapon() {
+    return current;
+  }, dropNear(id = "rifle") {
+    spawnWeaponPickup(player.pos, id);
+    return weaponPickups.length;
+  }, get pickupCount() {
+    return weaponPickups.length;
+  }, pickupNearest() {
+    return tryPickupWeapon();
+  }, giveWeapon(id) {
+    if (!WEAPONS[id]) return false;
+    if (mode === "demo" && window.__demo?.state) window.__demo.state.owned[id] = true;
+    ammo[id] = WEAPONS[id].mag;
+    return switchWeapon(id);
   }, get skins() {
     return WEAPON_SKINS.map(s => ({ id: s.id, name: s.name, rarity: s.rarity }));
   }, setSkin(id) {
