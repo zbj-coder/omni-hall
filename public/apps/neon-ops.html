@@ -36,6 +36,13 @@
 #damageDir{position:fixed;left:50%;top:50%;width:90px;height:90px;margin:-45px;z-index:7;pointer-events:none;opacity:0;transition:opacity .08s}#damageDir:before{content:"";position:absolute;left:50%;top:2px;width:0;height:0;transform:translateX(-50%);border-left:13px solid transparent;border-right:13px solid transparent;border-bottom:30px solid rgba(255,54,94,.92);filter:drop-shadow(0 0 12px #ff365e)}
 .fps-modal{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(2,6,16,.78);backdrop-filter:blur(8px)}.fps-modal.hide{display:none}.fps-card{width:min(460px,92vw);padding:28px;border:1px solid var(--line);background:linear-gradient(145deg,rgba(8,24,52,.96),rgba(4,9,22,.94));box-shadow:0 0 60px rgba(40,180,255,.22);clip-path:polygon(0 18px,18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px),100%,0 100%)}.fps-card h3{margin:0 0 18px;font:900 24px "Arial Black";letter-spacing:.12em;color:var(--cyan)}.set-row{display:grid;grid-template-columns:92px 1fr 58px;gap:12px;align-items:center;margin:14px 0;font-size:13px;color:#c7e8f5}.set-row input[type=range]{width:100%;accent-color:#62eaff}.set-row output{text-align:right;color:#fff;font-weight:900}.set-check{display:flex;gap:9px;align-items:center;margin:16px 0;color:#c7e8f5;font-size:13px}.fps-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:22px}.fps-actions .btn{padding:11px 24px;font-size:12px}
 #touchUI{display:none;position:fixed;inset:0;z-index:9;pointer-events:none}#touchMove,#touchLook{position:absolute;bottom:24px;width:42vw;height:42vh;pointer-events:auto;touch-action:none}#touchMove{left:0}#touchLook{right:0}#stick{position:absolute;left:50%;top:50%;width:86px;height:86px;margin:-43px;border:1px solid rgba(98,234,255,.35);border-radius:50%;background:rgba(10,30,55,.22);box-shadow:inset 0 0 24px rgba(98,234,255,.1)}#stickKnob{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;background:rgba(98,234,255,.55);box-shadow:0 0 18px rgba(98,234,255,.65)}#touchFire{position:absolute;right:28px;bottom:118px;width:82px;height:82px;border-radius:50%;border:1px solid rgba(255,90,130,.7);background:rgba(255,54,94,.28);color:#fff;font:900 15px;pointer-events:auto;touch-action:none}#touchReload{position:absolute;right:126px;bottom:70px;width:58px;height:58px;border-radius:50%;border:1px solid rgba(255,215,92,.55);background:rgba(255,215,92,.16);color:#fff;font:900 12px;pointer-events:auto}#touchWeapons{position:absolute;right:22px;top:92px;display:flex;gap:6px;pointer-events:auto}.tw{width:38px;height:34px;border:1px solid rgba(120,220,255,.28);background:rgba(5,15,32,.62);color:#bdefff;font:900 12px}.tw.on{background:var(--cyan);color:#031018}
+#tacMap{position:fixed;left:22px;top:128px;width:158px;height:158px;z-index:6;border:1px solid rgba(98,234,255,.38);background:rgba(3,10,24,.76);box-shadow:0 0 24px rgba(30,180,255,.16);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));display:none}
+#tacLabel{position:fixed;left:22px;top:290px;width:158px;z-index:6;display:none;color:#7fa6b8;font:900 9px/1.4 Arial,"Microsoft YaHei";letter-spacing:.16em;text-align:center;pointer-events:none}
+#topMapWrap{position:fixed;inset:0;z-index:14;display:none;place-items:center;background:rgba(2,7,18,.62);backdrop-filter:blur(3px);pointer-events:none}
+#topMapWrap.on{display:grid}
+#topMap{width:min(78vmin,760px);height:min(78vmin,760px);border:1px solid rgba(98,234,255,.5);background:rgba(3,10,24,.9);box-shadow:0 0 80px rgba(30,180,255,.24)}
+#topMapTitle{position:absolute;top:calc(50% - min(39vmin,380px) - 34px);left:50%;transform:translateX(-50%);color:#dffaff;font:900 13px Arial,"Microsoft YaHei";letter-spacing:.28em;text-shadow:0 0 14px var(--cyan)}
+@media(max-width:820px){#tacMap{width:124px;height:124px;top:112px}#tacLabel{top:240px;width:124px}}
 @media(pointer:coarse){#touchUI.on{display:block}#hud .top-right{display:none}}
 </style>
 </head>
@@ -44,7 +51,7 @@
 <div id="hud">
   <div class="top-left panel"><div class="brand">NEON OPS // CQB TRAINING</div><div class="wave"><span id="waveText">生存波次 1</span><small id="enemyText">敌人 0</small></div><div class="scoreline">分数 <b id="scoreVal">0</b> · 击杀 <b id="killVal">0</b></div></div>
   <div class="top-center panel" id="rangePanel" style="display:none"><div class="mode-name">射击精度考核</div><div class="timer" id="timerVal">60</div><div class="range-stats">命中 <b id="rangeHits">0</b> · 射击 <b id="rangeShots">0</b> · 命中率 <b id="rangeAcc">0%</b></div></div>
-  <div class="top-right panel">最高 <b id="bestVal">0</b><br>WASD 移动 · SHIFT 冲刺<br>R 换弹 · 1-4 / 滚轮切枪</div>
+  <div class="top-right panel">最高 <b id="bestVal">0</b><br>WASD 移动 · SHIFT 冲刺<br>R 换弹 · 1-4 / 滚轮切枪 · M 俯视雷达</div>
   <div id="feed"></div>
   <div class="bottom-left panel"><div class="bar-row"><label>生命</label><div class="bar"><div class="fill hp" id="hpFill"></div></div></div><div class="bar-row"><label>护甲</label><div class="bar"><div class="fill armor" id="armorFill"></div></div></div></div>
   <div class="bottom-right panel"><div class="weapon-name" id="weaponName">P9 脉冲手枪</div><div class="ammo"><span id="magVal">14</span><small> / ∞</small></div><div class="reload"><i id="reloadFill"></i></div><div class="weapon-slots" id="slots"></div></div>
@@ -53,11 +60,14 @@
 <div id="hitmarker"></div>
 <div id="toast"><b id="toastTitle"></b><span id="toastSub"></span></div>
 <div id="lockHint">点击画面重新锁定鼠标</div>
+<canvas id="tacMap" width="176" height="176"></canvas>
+<div id="tacLabel">TACTICAL RADAR · 按住 M 俯视</div>
+<div id="topMapWrap"><div id="topMapTitle">TACTICAL OVERVIEW / 战术俯视图</div><canvas id="topMap" width="760" height="760"></canvas></div>
 
 <div class="screen" id="menu"><div class="card">
   <div class="kicker">FIRST PERSON COMPOSITE COMBAT PROGRAM</div>
   <h1>霓虹枪战</h1>
-  <div class="subtitle">第一人称复合战斗程序：10 张原创主题地图、波次生存、单挑试炼、60 秒精度靶场、原创 A/B 爆破回合、购买经济、护甲减伤、C4/拆包、小地图与任务。四把枪械支持部位/距离伤害、固定子步碰撞、AI 点射走位、武器皮肤、开镜/手柄/触屏和程序化鼓点音效。</div>
+  <div class="subtitle">第一人称复合战斗程序：10 张原创主题战区、88 单位外环地图、战术天花板框架、左上角实时雷达与 M 键俯视大图、波次生存、单挑试炼、60 秒精度靶场、原创 A/B 爆破回合、购买经济、护甲减伤、C4/拆包、小地图与任务。枪械支持部位/距离伤害、固定子步碰撞、AI 点射走位、武器皮肤、开镜/手柄/触屏和程序化鼓点音效。</div>
   <div class="mode-grid">
     <div class="mode" data-mode="survival"><div class="tag">MODE 01</div><h2>生存竞技场</h2><p>在霓虹仓库区抵御逐步增强的机器人波次。利用掩体、切换霰弹与狙击，清空敌人并获取战场回复。</p></div>
     <div class="mode" data-mode="range"><div class="tag">MODE 02</div><h2>精度靶场</h2><p>60 秒移动靶考核。头部与胸环高分，统计射击数、命中数和命中率，适合测试四把武器手感。</p></div>
@@ -20997,6 +21007,21 @@
     x.textAlign = "center";
     x.fillText("N-7", w / 2, h / 2 + 15);
   });
+  var ceilingTex = canvasTex(512, 512, (x, w, h) => {
+    x.clearRect(0, 0, w, h);
+    x.strokeStyle = "rgba(180,245,255,.42)";
+    x.lineWidth = 3;
+    for (let i = 0; i <= w; i += 64) {
+      x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.stroke();
+      x.beginPath(); x.moveTo(0, i); x.lineTo(w, i); x.stroke();
+    }
+    x.strokeStyle = "rgba(255,215,92,.22)";
+    x.lineWidth = 2;
+    for (let i = 32; i < w; i += 128) {
+      x.strokeRect(i - 18, 24, 36, 18);
+      x.strokeRect(24, i - 18, 18, 36);
+    }
+  }, 11, 11);
   var targetTex = canvasTex(512, 512, (x, w, h) => {
     x.clearRect(0, 0, w, h);
     x.fillStyle = "rgba(8,16,28,.92)";
@@ -21021,6 +21046,8 @@
   var mapGroup = new Group();
   mapGroup.name = "dynamic-map";
   scene.add(mapGroup);
+  const WORLD_HALF = 44;
+  const WORLD_LIMIT = WORLD_HALF - 0.82;
   var spawnPoints = [[-18, -18], [18, -18], [-18, 18], [18, 18], [0, -21], [-20, 0], [20, 2]];
   function addBox(w, h, d, x, y, z, mat, opt = {}) {
     const m = new Mesh(new BoxGeometry(w, h, d), mat || new MeshStandardMaterial({ color: opt.color || 2241098, roughness: 0.62, metalness: 0.32, map: opt.map }));
@@ -21125,6 +21152,61 @@
     }
   }
 
+  function addOuterDistrict(cfg, rnd) {
+    const outerWall = new MeshStandardMaterial({ map: wallTex, color: cfg.floor, roughness: .7, metalness: .26 });
+    const outerCrate = new MeshStandardMaterial({ map: crateTex, color: 0xdde8ff, roughness: .58, metalness: .34 });
+    const outerDark = new MeshStandardMaterial({ color: 0x1b273a, roughness: .52, metalness: .48 });
+    const roadMat = new MeshBasicMaterial({ color: cfg.wallEdge, transparent: true, opacity: .18, depthWrite: false });
+    const mark = (x, z, w, d, mat = roadMat) => {
+      const m = new Mesh(new PlaneGeometry(w, d), mat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, .035, z);
+      mapGroup.add(m);
+    };
+    const block = (x, z, w, d, h, mat = outerCrate, edge = cfg.edge) => addBox(w, h, d, x, h / 2, z, mat, { edgeColor: edge });
+    const gate = (x, z, rot) => {
+      const dx = rot ? 0 : 7.4, dz = rot ? 7.4 : 0;
+      block(x - dx, z - dz, 1.25, 1.25, 4.4, outerDark, cfg.wallEdge);
+      block(x + dx, z + dz, 1.25, 1.25, 4.4, outerDark, cfg.wallEdge);
+      const beam = addBox(rot ? 1.1 : 16.2, .42, rot ? 16.2 : 1.1, x, 4.35, z, outerDark, { collide: false, edgeColor: cfg.wallEdge });
+      beam.castShadow = false;
+      mark(x, z, rot ? 10 : 16, rot ? 16 : 10);
+    };
+
+    [-34, 34].forEach(z => {
+      for (let x = -40; x <= 40; x += 4.2) {
+        if (Math.abs(x) < 8) continue;
+        mark(x, z, .16, 2.1);
+      }
+      [-31, -21, -12, 12, 21, 31].forEach((x, i) => {
+        if (rnd() < .16) return;
+        block(x + (rnd() - .5) * 1.8, z + (rnd() - .5) * 2.2, 4.2 + rnd() * 3.2, 3.2 + rnd() * 2.6, 1.35 + rnd() * 1.25, i % 2 ? outerCrate : outerWall, i % 2 ? cfg.edge : cfg.wallEdge);
+      });
+      [-27.5, 27.5].forEach(x => block(x, z + (z < 0 ? 4.2 : -4.2), 3.2, 1.25, 1.15, outerDark, cfg.wallEdge));
+    });
+    [-34, 34].forEach(x => {
+      for (let z = -40; z <= 40; z += 4.2) {
+        if (Math.abs(z) < 8) continue;
+        mark(x, z, 2.1, .16);
+      }
+      [-31, -21, -12, 12, 21, 31].forEach((z, i) => {
+        if (rnd() < .16) return;
+        block(x + (rnd() - .5) * 2.2, z + (rnd() - .5) * 1.8, 3.2 + rnd() * 2.6, 4.2 + rnd() * 3.2, 1.35 + rnd() * 1.25, i % 2 ? outerWall : outerCrate, i % 2 ? cfg.wallEdge : cfg.edge);
+      });
+      [-27.5, 27.5].forEach(z => block(x + (x < 0 ? 4.2 : -4.2), z, 1.25, 3.2, 1.15, outerDark, cfg.edge));
+    });
+
+    gate(0, -24.6, 0);
+    gate(0, 24.6, 0);
+    gate(-24.6, 0, 1);
+    gate(24.6, 0, 1);
+
+    for (let z = -41; z <= -28; z += 4) mark(0, z, .18, 1.8);
+    for (let z = 28; z <= 41; z += 4) mark(0, z, .18, 1.8);
+    for (let x = -41; x <= -28; x += 4) mark(x, 0, 1.8, .18);
+    for (let x = 28; x <= 41; x += 4) mark(x, 0, 1.8, .18);
+  }
+
   function clearMapGroup() {
     mapGroup.traverse(o => {
       if (o.geometry) o.geometry.dispose();
@@ -21143,8 +21225,9 @@
     clearMapGroup();
     scene.background = new Color(cfg.sky);
     scene.fog = null;
+    floorTex.repeat.set(18, 18);
     const floorMat = new MeshStandardMaterial({ map: floorTex, color: cfg.floor, roughness: .72, metalness: .18 });
-    const floorMesh = new Mesh(new PlaneGeometry(48, 48), floorMat);
+    const floorMesh = new Mesh(new PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2), floorMat);
     floorMesh.rotation.x = -Math.PI / 2;
     floorMesh.receiveShadow = true;
     mapGroup.add(floorMesh);
@@ -21153,28 +21236,36 @@
     const wallMat = new MeshStandardMaterial({ map: wallTex, color: cfg.floor, roughness: .68, metalness: .28 });
     const crateMat = new MeshStandardMaterial({ map: crateTex, color: 0xffffff, roughness: .55, metalness: .35 });
     const darkMat = new MeshStandardMaterial({ color: 0x202a3c, metalness: .5, roughness: .45 });
-    addBox(48, 5.2, 1, 0, 2.6, -24, wallMat, { edgeColor: cfg.wallEdge });
-    addBox(48, 5.2, 1, 0, 2.6, 24, wallMat, { edgeColor: cfg.edge });
-    addBox(1, 5.2, 48, -24, 2.6, 0, wallMat, { edgeColor: cfg.wallEdge });
-    addBox(1, 5.2, 48, 24, 2.6, 0, wallMat, { edgeColor: cfg.edge });
+    addBox(WORLD_HALF * 2, 6.2, 1.2, 0, 3.1, -WORLD_HALF, wallMat, { edgeColor: cfg.wallEdge });
+    addBox(WORLD_HALF * 2, 6.2, 1.2, 0, 3.1, WORLD_HALF, wallMat, { edgeColor: cfg.edge });
+    addBox(1.2, 6.2, WORLD_HALF * 2, -WORLD_HALF, 3.1, 0, wallMat, { edgeColor: cfg.wallEdge });
+    addBox(1.2, 6.2, WORLD_HALF * 2, WORLD_HALF, 3.1, 0, wallMat, { edgeColor: cfg.edge });
 
     const neonA = new MeshBasicMaterial({ color: cfg.wallEdge });
     const neonB = new MeshBasicMaterial({ color: cfg.edge });
-    [[-23.45,4.7,-23.4,46,.08,.08,neonA],[23.45,4.7,23.4,46,.08,.08,neonB],[-23.4,4.7,23.45,.08,.08,46,neonB],[23.4,4.7,-23.45,.08,.08,46,neonA]].forEach(([x,y,z,w,h,d,m]) => {
+    const inner = WORLD_HALF - .58;
+    [[0,5.55,-inner,WORLD_HALF*2-.8,.09,.09,neonA],[0,5.55,inner,WORLD_HALF*2-.8,.09,.09,neonB],[-inner,5.55,0,.09,.09,WORLD_HALF*2-.8,neonB],[inner,5.55,0,.09,.09,WORLD_HALF*2-.8,neonA]].forEach(([x,y,z,w,h,d,m]) => {
       const s = new Mesh(new BoxGeometry(w,h,d), m); s.position.set(x,y,z); mapGroup.add(s);
     });
+
+    const ceiling = new Mesh(new PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2), new MeshBasicMaterial({ map: ceilingTex, color: cfg.wallEdge, transparent: true, opacity: .22, side: DoubleSide, depthWrite: false }));
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.y = 5.82;
+    mapGroup.add(ceiling);
 
     if (!opts.bare) {
       const rnd = mapRng(cfg.seed);
       layoutCover(cfg.pattern, (x,z,w,h,d) => addBox(w,h,d,x,h/2,z, crateMat, { edgeColor: cfg.edge }), rnd, cfg.edge);
       addBox(7, 1.2, .8, -12, .6, -3, darkMat, { edgeColor: cfg.wallEdge });
       addBox(.8, 1.2, 8, 12, .6, 5, darkMat, { edgeColor: cfg.edge });
+      addOuterDistrict(cfg, mapRng(cfg.seed + 404));
     }
 
     const rnd = mapRng(cfg.seed + 900);
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 34; i++) {
       const side = i % 2 ? 1 : -1;
-      const b = addBox(rand(3,7), rand(8,24), rand(3,7), side * rand(29,42), rand(4,12), rand(-35,35), new MeshStandardMaterial({ color: 0x0a1020, roughness: .9, emissive: i % 3 ? cfg.wallEdge : cfg.edge, emissiveIntensity: .34 }), { collide: false, edge: false });
+      const along = rand(-70, 70);
+      const b = addBox(rand(4,10), rand(10,34), rand(4,10), side * rand(52,76), rand(5,17), along, new MeshStandardMaterial({ color: 0x0a1020, roughness: .9, emissive: i % 3 ? cfg.wallEdge : cfg.edge, emissiveIntensity: .34 }), { collide: false, edge: false });
       b.material.emissive = new Color(i % 3 === 0 ? cfg.wallEdge : cfg.edge);
       b.material.emissiveIntensity = .32;
     }
@@ -21439,7 +21530,7 @@
   });
   $("lockHint").onclick = () => requestLock();
   function collides(x, z, radius = 0.42) {
-    if (x < -23.2 || x > 23.2 || z < -23.2 || z > 23.2) return true;
+    if (x < -WORLD_LIMIT || x > WORLD_LIMIT || z < -WORLD_LIMIT || z > WORLD_LIMIT) return true;
     for (const c of colliders) {
       const cx = clamp2(x, c.minX, c.maxX), cz = clamp2(z, c.minZ, c.maxZ), dx = x - cx, dz = z - cz;
       if (dx * dx + dz * dz < radius * radius) return true;
@@ -22148,6 +22239,118 @@
     for (const e of enemies) if (!e.dead) n++;
     return n;
   }
+
+  let tacRadarT = 0;
+  function drawTacticalCanvas(canvas, large = false) {
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, H = canvas.height;
+    const scale = W / (WORLD_HALF * 2);
+    const px = x => (x + WORLD_HALF) * scale;
+    const pz = z => (z + WORLD_HALF) * scale;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = large ? "rgba(5,15,31,.96)" : "rgba(3,10,24,.88)";
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.clip();
+    ctx.strokeStyle = "rgba(98,234,255,.08)";
+    ctx.lineWidth = 1;
+    const gridStep = 8 * scale;
+    for (let x = gridStep; x < W; x += gridStep) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = gridStep; y < H; y += gridStep) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    for (const c of colliders) {
+      const w = Math.max(1, (c.maxX - c.minX) * scale);
+      const h = Math.max(1, (c.maxZ - c.minZ) * scale);
+      const high = (c.height || 3) >= 1.35;
+      ctx.fillStyle = high ? "rgba(98,234,255,.28)" : "rgba(255,215,92,.20)";
+      ctx.strokeStyle = high ? "rgba(159,246,255,.58)" : "rgba(255,215,92,.42)";
+      ctx.lineWidth = large ? 1.2 : .8;
+      ctx.fillRect(px(c.minX), pz(c.minZ), w, h);
+      ctx.strokeRect(px(c.minX), pz(c.minZ), w, h);
+    }
+
+    const visibleEnemies = [];
+    for (const e of enemies) {
+      if (e.dead || !e.g) continue;
+      const p = e.g.position;
+      const dx = p.x - player.pos.x, dz = p.z - player.pos.z;
+      const dist2 = dx * dx + dz * dz;
+      if (dist2 > 36 * 36) continue;
+      if (dist2 > 2.2 * 2.2 && lineBlocked(player.pos, p)) continue;
+      visibleEnemies.push(p);
+    }
+    for (const p of visibleEnemies) {
+      const x = px(p.x), y = pz(p.z);
+      ctx.save();
+      ctx.shadowColor = "#ff365e";
+      ctx.shadowBlur = large ? 12 : 7;
+      ctx.fillStyle = "#ff4d72";
+      ctx.beginPath();
+      ctx.arc(x, y, large ? 5.2 : 3.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const cx = px(player.pos.x), cy = pz(player.pos.z);
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const aim = Math.atan2(fx, -fz);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(aim);
+    ctx.fillStyle = "rgba(98,234,255,.13)";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, large ? 34 : 22, -0.52, 0.52);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowColor = "#62eaff";
+    ctx.shadowBlur = large ? 16 : 9;
+    ctx.fillStyle = "#eaffff";
+    ctx.strokeStyle = "#62eaff";
+    ctx.lineWidth = large ? 2 : 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -8);
+    ctx.lineTo(5.5, 6);
+    ctx.lineTo(0, 3.2);
+    ctx.lineTo(-5.5, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = "rgba(223,250,255,.72)";
+    ctx.font = `900 ${large ? 18 : 11}px Arial`;
+    ctx.textAlign = "center";
+    ctx.fillText("N", W / 2, large ? 28 : 15);
+    ctx.restore();
+
+    ctx.strokeStyle = "rgba(98,234,255,.42)";
+    ctx.lineWidth = large ? 2 : 1;
+    ctx.strokeRect(.5, .5, W - 1, H - 1);
+  }
+  function updateTacticalMaps(dt) {
+    const mini = $("tacMap"), label = $("tacLabel"), wrap = $("topMapWrap"), big = $("topMap");
+    const active = state === "playing" && mode !== "demo";
+    if (mini) mini.style.display = active ? "block" : "none";
+    if (label) label.style.display = active ? "block" : "none";
+    if (!active) {
+      wrap?.classList.remove("on");
+      return;
+    }
+    tacRadarT -= dt;
+    const showBig = !!keys.KeyM;
+    wrap?.classList.toggle("on", showBig);
+    if (tacRadarT <= 0) {
+      tacRadarT = .1;
+      drawTacticalCanvas(mini, false);
+      if (showBig) drawTacticalCanvas(big, true);
+    }
+  }
+
   function updateHUD(dt) {
     setHudWidth("hpFill", clamp2(player.hp, 0, 100));
     setHudWidth("armorFill", clamp2(player.armor / 50 * 100, 0, 100));
@@ -22387,12 +22590,16 @@
       if (mode === "demo" && DemoMode) DemoMode.update(dt);
       updateEffects(dt);
       updateHUD(dt);
+      updateTacticalMaps(dt);
     } else if (state === "menu") {
       const t = performance.now() * 12e-5;
       camera.position.set(Math.sin(t) * 18, 7.5, Math.cos(t) * 18);
       camera.lookAt(0, 1.4, 0);
       updateEffects(dt);
-    } else updateEffects(dt);
+    } else {
+      updateEffects(dt);
+      updateTacticalMaps(0);
+    }
     composer.render();
   }
   animate();
@@ -23081,6 +23288,11 @@
     return true;
   }, get mapColliders() {
     return colliders.length;
+  }, get worldHalf() {
+    return WORLD_HALF;
+  }, drawTactical() {
+    drawTacticalCanvas($("topMap"), true);
+    return true;
   }, get skins() {
     return WEAPON_SKINS.map(s => ({ id: s.id, name: s.name, rarity: s.rarity }));
   }, setSkin(id) {
